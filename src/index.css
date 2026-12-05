@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #F1ECE3;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #1C1917;
+  --text-secondary: #57534E;
+  --text-muted: #8C857D;
+  --accent: #8B2635;
+  --accent-soft: rgba(139, 38, 53, 0.11);
+  --border-subtle: rgba(28, 25, 23, 0.1);
+  --hl-gold: rgba(234, 179, 8, 0.24);
+  --hl-sage: rgba(34, 197, 94, 0.2);
+  --hl-rose: rgba(244, 63, 94, 0.18);
+  --hl-sky: rgba(56, 189, 248, 0.22);
+}
+
+[data-theme="sepia"] {
+  --bg-canvas: #F4ECD8;
+  --bg-surface: #E9DEC5;
+  --bg-elevated: #FAF4E6;
+  --text-primary: #2C221E;
+  --text-secondary: #5E4B42;
+  --text-muted: #8A7468;
+  --accent: #7C3F23;
+  --accent-soft: rgba(124, 63, 35, 0.12);
+  --border-subtle: rgba(44, 34, 30, 0.12);
+}
+
+[data-theme="slate"] {
+  --bg-canvas: #141619;
+  --bg-surface: #1D2025;
+  --bg-elevated: #242830;
+  --text-primary: #EAE6DF;
+  --text-secondary: #A9A49B;
+  --text-muted: #75716A;
+  --accent: #D49B54;
+  --accent-soft: rgba(212, 155, 84, 0.16);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --hl-gold: rgba(234, 179, 8, 0.22);
+  --hl-sage: rgba(34, 197, 94, 0.2);
+  --hl-rose: rgba(244, 63, 94, 0.22);
+  --hl-sky: rgba(56, 189, 248, 0.22);
+}
+
+[data-theme="amoled"] {
+  --bg-canvas: #060607;
+  --bg-surface: #111114;
+  --bg-elevated: #18181C;
+  --text-primary: #E7E5E4;
+  --text-secondary: #A1A1AA;
+  --text-muted: #6B6B73;
+  --accent: #D49B54;
+  --accent-soft: rgba(212, 155, 84, 0.16);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --hl-gold: rgba(234, 179, 8, 0.22);
+  --hl-sage: rgba(34, 197, 94, 0.2);
+  --hl-rose: rgba(244, 63, 94, 0.22);
+  --hl-sky: rgba(56, 189, 248, 0.22);
+}
+
+html, body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-ui {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-en-serif {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.font-ml-noto {
+  font-family: 'Noto Sans Malayalam', sans-serif;
+}
+
+.font-ml-manjari {
+  font-family: 'Manjari', 'Noto Sans Malayalam', sans-serif;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 999px;
+}
