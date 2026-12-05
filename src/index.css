@@ -4,6 +4,8 @@
   --bg-canvas: #FAF7F2;
   --bg-surface: #F1ECE3;
   --bg-elevated: #FFFFFF;
+  --bg-daily: #F6E8E2;
+  --border-daily: rgba(139, 38, 53, 0.28);
   --text-primary: #1C1917;
   --text-secondary: #57534E;
   --text-muted: #8C857D;
@@ -20,6 +22,8 @@
   --bg-canvas: #F4ECD8;
   --bg-surface: #E9DEC5;
   --bg-elevated: #FAF4E6;
+  --bg-daily: #EFE0C6;
+  --border-daily: rgba(124, 63, 35, 0.32);
   --text-primary: #2C221E;
   --text-secondary: #5E4B42;
   --text-muted: #8A7468;
@@ -32,6 +36,8 @@
   --bg-canvas: #141619;
   --bg-surface: #1D2025;
   --bg-elevated: #242830;
+  --bg-daily: #241C1F;
+  --border-daily: rgba(212, 155, 84, 0.32);
   --text-primary: #EAE6DF;
   --text-secondary: #A9A49B;
   --text-muted: #75716A;
@@ -48,6 +54,8 @@
   --bg-canvas: #060607;
   --bg-surface: #111114;
   --bg-elevated: #18181C;
+  --bg-daily: #191315;
+  --border-daily: rgba(212, 155, 84, 0.34);
   --text-primary: #E7E5E4;
   --text-secondary: #A1A1AA;
   --text-muted: #6B6B73;

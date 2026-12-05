@@ -439,13 +439,15 @@ export function App() {
           </button>
         </div>
 
-        {/* Daily Verse Card (Single Active Language Only) */}
+        {/* Daily Verse Card (Distinct Devotional Background) */}
         {showDailyBanner && dailyVerse && (
           <div
-            className="mb-5 p-3.5 sm:p-4 rounded-2xl border relative"
+            className="mb-5 p-4 rounded-2xl border relative shadow-xs"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-daily)',
+              borderColor: 'var(--border-daily)',
+              borderLeftWidth: '4px',
+              borderLeftColor: 'var(--accent)',
             }}
           >
             <button
@@ -793,6 +795,19 @@ export function App() {
             </button>
           </div>
         )}
+
+        {/* Footer */}
+        <footer
+          className="mt-10 pt-5 pb-4 border-t text-center text-xs"
+          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+        >
+          <p className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Developed by Alen Joby
+          </p>
+          <p className="text-[11px] mt-1 opacity-75">
+            POC Bible · 73 Books · Malayalam & English
+          </p>
+        </footer>
       </main>
 
       {/* Copied Toast */}

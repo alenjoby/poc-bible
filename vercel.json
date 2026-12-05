@@ -1,6 +1,6 @@
 {
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/((?!assets/|art/|data/|api/|sw\\.js|workbox-|manifest\\.webmanifest|registerSW\\.js|icon\\.svg).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|art/|data/|api/|.*\\.(?:png|jpg|jpeg|svg|ico|json|js|css|webmanifest)$).*)", "destination": "/index.html" }
   ]
 }
