@@ -226,17 +226,17 @@ export function ReminderModal({
               </button>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-              <label className="flex items-center justify-between gap-2 pt-2">
+            <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <label className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   {isMl ? 'പ്രഭാത സമയം' : 'Morning Time'}
                 </span>
                 <input
                   type="time"
                   value={reminder.time}
                   onChange={(e) => onChange({ ...reminder, time: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-lg border text-xs font-medium outline-none"
+                  className="px-2.5 py-1.5 rounded-lg border text-xs font-medium outline-none shrink-0"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
@@ -245,12 +245,12 @@ export function ReminderModal({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2 pt-2">
+              <label className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  <Moon className="w-3.5 h-3.5" />
+                  <Moon className="w-3.5 h-3.5 shrink-0" />
                   {isMl ? 'രാത്രി ഓർമ്മപ്പെടുത്തൽ' : 'Evening Finish'}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2 shrink-0">
                   <input
                     type="checkbox"
                     checked={reminder.eveningNudgeEnabled !== false}
