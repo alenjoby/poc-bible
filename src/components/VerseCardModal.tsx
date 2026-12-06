@@ -236,9 +236,9 @@ export function VerseCardModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 modal-backdrop">
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border overflow-hidden shadow-2xl flex flex-col max-h-[94dvh]"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border overflow-hidden shadow-2xl flex flex-col max-h-[94dvh] modal-sheet"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',

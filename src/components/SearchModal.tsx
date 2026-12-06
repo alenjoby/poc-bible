@@ -173,11 +173,11 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
+        className="modal-sheet w-full sm:max-w-2xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',
@@ -324,7 +324,24 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
                 {mode === 'ml' ? r.mlName : r.enName} {r.chapter}:{r.verse}
               </div>
               <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-sm leading-relaxed`}>
-                {r.text}
+                {(() => {
+                  const qClean = cleanMalayalamChillus(query).trim();
+                  if (!qClean) return r.text;
+                  const idx = r.text.toLowerCase().indexOf(qClean.toLowerCase());
+                  if (idx === -1) return r.text;
+                  return (
+                    <>
+                      {r.text.slice(0, idx)}
+                      <mark
+                        className="rounded px-0.5 font-semibold"
+                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                      >
+                        {r.text.slice(idx, idx + qClean.length)}
+                      </mark>
+                      {r.text.slice(idx + qClean.length)}
+                    </>
+                  );
+                })()}
               </p>
               {r.secondaryText && (
                 <p className="font-en-serif text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>

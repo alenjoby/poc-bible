@@ -71,6 +71,11 @@ export interface DailyReminderSettings {
   lastNotifiedDate: string;
 }
 
+export interface PlanProgressState {
+  activePlanId: string | null;
+  completedChapters: Record<string, boolean>; // `${planId}:${day}:${bookId}:${chapter}`
+}
+
 export interface NoteItem {
   key: string; // `${bookId}:${chapter}:${verse}`
   bookId: number;

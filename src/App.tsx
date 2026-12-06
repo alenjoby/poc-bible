@@ -4,9 +4,11 @@ import {
   Bookmark,
   BookMarked,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Compass,
   Copy,
   Headphones,
@@ -43,6 +45,7 @@ import { VerseCardModal } from './components/VerseCardModal';
 import { getCharacterArt } from './data/chapterArt';
 import { getCrossRefs } from './data/crossRefs';
 import { getTodaysVerseRef } from './data/dailyVerses';
+import { READING_PLANS } from './data/readingPlans';
 import { useBibleStore } from './hooks/useBibleStore';
 import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, Verse } from './types';
 
@@ -122,6 +125,10 @@ export function App() {
     offlineStatus,
     downloadAllForOffline,
     exportStudyData,
+    importStudyData,
+    planProgress,
+    setActivePlan,
+    markPlanChapter,
   } = store;
 
   const initialParams = useMemo(() => {
@@ -177,6 +184,8 @@ export function App() {
   const [audioActiveVerse, setAudioActiveVerse] = useState<number | null>(null);
   const [cardVerse, setCardVerse] = useState<Verse | null>(null);
   const [prayerMode, setPrayerMode] = useState(false);
+  const [chapterDir, setChapterDir] = useState<'next' | 'prev'>('next');
+  const [activePlanSession, setActivePlanSession] = useState<{ planId: string; day: number } | null>(null);
 
   // Reading Ergonomics: Auto-Scroll + Keep Screen On (Wake Lock)
   const [autoScrollLevel, setAutoScrollLevel] = useState<0 | 1 | 2 | 3>(0);
@@ -438,6 +447,7 @@ export function App() {
 
   const navigateTo = useCallback(
     (bId: number, ch: number, verse?: number, clearReturn = true) => {
+      setChapterDir(bId > bookId || (bId === bookId && ch >= chapterNum) ? 'next' : 'prev');
       if (bId !== bookId) setLoadingBook(true);
       if (clearReturn) setReturnOrigin(null);
       setHighlightedJumpVerse(null);
@@ -445,8 +455,44 @@ export function App() {
       setChapterNum(ch);
       if (verse) setTargetVerse(verse);
     },
-    [bookId]
+    [bookId, chapterNum]
   );
+
+  const chapterTimeEstimate = useMemo(() => {
+    if (!currentChapter) return null;
+    const words = currentChapter.verses.reduce(
+      (acc, v) => acc + v.text.trim().split(/\s+/).filter(Boolean).length,
+      0
+    );
+    const readMins = Math.max(1, Math.round(words / (isMl ? 115 : 175)));
+    const listenMins = Math.max(1, Math.round(words / (isMl ? 100 : 140)));
+    return { readMins, listenMins, verseCount: currentChapter.verses.length };
+  }, [currentChapter, isMl]);
+
+  const activePlanContext = useMemo(() => {
+    if (!activePlanSession || books.length === 0) return null;
+    const plan = READING_PLANS.find((p) => p.id === activePlanSession.planId);
+    if (!plan) return null;
+    const days = plan.buildDays(books);
+    const dayObj = days.find((d) => d.day === activePlanSession.day) ?? days[0];
+    if (!dayObj) return null;
+    const curIdx = dayObj.chapters.findIndex((c) => c.bookId === bookId && c.chapter === chapterNum);
+    let nextTarget: { day: number; bookId: number; chapter: number } | null = null;
+    for (let i = Math.max(0, curIdx + 1); i < dayObj.chapters.length; i++) {
+      const ch = dayObj.chapters[i];
+      if (!planProgress.completedChapters[`${plan.id}:${dayObj.day}:${ch.bookId}:${ch.chapter}`]) {
+        nextTarget = { day: dayObj.day, bookId: ch.bookId, chapter: ch.chapter };
+        break;
+      }
+    }
+    if (!nextTarget) {
+      const nextDay = days.find((d) => d.day === dayObj.day + 1);
+      if (nextDay && nextDay.chapters.length > 0) {
+        nextTarget = { day: nextDay.day, bookId: nextDay.chapters[0].bookId, chapter: nextDay.chapters[0].chapter };
+      }
+    }
+    return { plan, dayObj, nextTarget };
+  }, [activePlanSession, books, bookId, chapterNum, planProgress.completedChapters]);
 
   const goPrevChapter = useCallback(() => {
     if (chapterNum > 1) {
@@ -762,7 +808,7 @@ export function App() {
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
             <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            {isMl ? 'പ്രാർത്ഥന മോഡ്' : 'Prayer Mode'}
+            {isMl ? 'ഫോക്കസ്' : 'Focus'}
           </button>
           <button
             onClick={() =>
@@ -940,6 +986,18 @@ export function App() {
                     {currentMeta.enName}, Chapter {chapterNum}
                   </h1>
                 )}
+                {chapterTimeEstimate && (
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      ~{chapterTimeEstimate.readMins} min read
+                    </span>
+                    <span>·</span>
+                    <span>~{chapterTimeEstimate.listenMins} min listen</span>
+                    <span>·</span>
+                    <span>{chapterTimeEstimate.verseCount} verses</span>
+                  </div>
+                )}
               </div>
 
               {isMl && bookData?.intro && (
@@ -981,7 +1039,10 @@ export function App() {
 
         {/* Verses */}
         {!loadingBook && currentChapter && (
-          <div className="space-y-2 sm:space-y-3">
+          <div
+            key={`${bookId}-${chapterNum}`}
+            className={`space-y-2 sm:space-y-3 ${chapterDir === 'prev' ? 'chapter-enter-prev' : 'chapter-enter-next'}`}
+          >
             {titlesByAfter.get(-1)?.map((t, i) => (
               <h2
                 key={`pre-${i}`}
@@ -1125,6 +1186,7 @@ export function App() {
                               <button
                                 key={opt.id}
                                 onClick={() => {
+                                  navigator.vibrate?.(10);
                                   if (selectedPhrase) {
                                     addPhraseHighlight(
                                       bookId,
@@ -1373,8 +1435,57 @@ export function App() {
         </div>
       )}
 
+      {/* Slim Guided Reading Plan Bar (only visible inside active Plan mode) */}
+      {activePlanContext && !showAudio && autoScrollLevel === 0 && (
+        <div
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold max-w-[94vw] modal-sheet"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            borderColor: 'var(--accent)',
+          }}
+        >
+          <BookMarked className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+          <span className="truncate max-w-[38vw] sm:max-w-xs">
+            {isMl ? activePlanContext.plan.titleMl : activePlanContext.plan.titleEn} · Day {activePlanContext.dayObj.day}
+          </span>
+          <button
+            onClick={() => {
+              navigator.vibrate?.(12);
+              const { plan, dayObj, nextTarget } = activePlanContext;
+              markPlanChapter(plan.id, dayObj.day, bookId, chapterNum, true);
+              if (nextTarget) {
+                setActivePlanSession({ planId: plan.id, day: nextTarget.day });
+                navigateTo(nextTarget.bookId, nextTarget.chapter);
+              } else {
+                setActivePlanSession(null);
+              }
+            }}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-white shrink-0 transition hover:opacity-90"
+            style={{ backgroundColor: 'var(--accent)' }}
+          >
+            <Check className="w-3 h-3" />
+            {activePlanContext.nextTarget
+              ? isMl
+                ? 'പൂർത്തിയാക്കി · അടുത്തത്'
+                : 'Done & Next'
+              : isMl
+                ? 'പൂർത്തിയായി'
+                : 'Finish'}
+          </button>
+          <button
+            onClick={() => setActivePlanSession(null)}
+            className="p-1 rounded-full hover:opacity-75 shrink-0"
+            style={{ color: 'var(--text-muted)' }}
+            title="Exit Plan Guided Bar"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Floating Back-to-Top Button when scrolled down */}
-      {scrolledDown && autoScrollLevel === 0 && !showAudio && !returnOrigin && (
+      {scrolledDown && autoScrollLevel === 0 && !showAudio && !returnOrigin && !activePlanContext && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 p-3 rounded-full border shadow-lg transition hover:opacity-90"
@@ -1534,6 +1645,7 @@ export function App() {
           onRemovePhraseHighlight={removePhraseHighlight}
           onDownloadOffline={downloadAllForOffline}
           onExportBackup={exportStudyData}
+          onImportBackup={importStudyData}
           onClose={() => setShowStudy(false)}
         />
       )}
@@ -1558,11 +1670,25 @@ export function App() {
 
       {showPlans && (
         <PlansModal
+          books={books}
           mode={settings.mode}
           getBook={getBook}
+          planProgress={planProgress}
+          onSetActivePlan={setActivePlan}
+          onTogglePlanChapter={markPlanChapter}
+          onOpenPlanChapter={(planId, day, bId, ch, autoListen) => {
+            setActivePlan(planId);
+            setActivePlanSession({ planId, day });
+            navigateTo(bId, ch);
+            setShowPlans(false);
+            if (autoListen) {
+              setAudioActiveVerse(null);
+              setShowAudio(true);
+              setAutoPlaySignal((s) => s + 1);
+            }
+          }}
           masteredIds={masteredMemoryIds}
           onToggleMastered={toggleMasteredMemory}
-          onJump={(b, c, v) => navigateTo(b, c, v)}
           onClose={() => setShowPlans(false)}
         />
       )}

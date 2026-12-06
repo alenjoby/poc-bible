@@ -28,17 +28,17 @@ export function PrayerModeOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-10 select-none"
+      className="fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-10 select-none modal-backdrop"
       style={{ backgroundColor: '#0A0A0C', color: '#F5F2EB' }}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="text-xs sm:text-base font-medium tracking-wide truncate" style={{ color: '#D49B54' }}>
-          {mode === 'ml' ? bookMl : bookEn} {chapter}:{current.v}
+          {mode === 'ml' ? 'ഫോക്കസ് · ' : 'Focus · '}{mode === 'ml' ? bookMl : bookEn} {chapter}:{current.v}
         </div>
         <button
           onClick={onClose}
           className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition shrink-0"
-          title="Exit Family Prayer Mode"
+          title="Exit Focus Mode"
         >
           <X className="w-5 h-5" />
         </button>

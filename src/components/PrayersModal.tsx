@@ -63,6 +63,7 @@ export function PrayersModal({ mode, narratorMl, narratorEn, onClose }: PrayersM
   };
 
   const advanceBead = () => {
+    navigator.vibrate?.(10);
     if (decadeIdx === -1) {
       setDecadeIdx(0);
       setBead(0);
@@ -115,11 +116,11 @@ export function PrayersModal({ mode, narratorMl, narratorEn, onClose }: PrayersM
         audioRef.current?.pause();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4 modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl h-[92dvh] sm:h-[84dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
+        className="w-full sm:max-w-xl h-[92dvh] sm:h-[84dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl modal-sheet"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',

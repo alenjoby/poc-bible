@@ -1,5 +1,5 @@
-import { Bookmark, Check, DownloadCloud, FileDown, Highlighter, StickyNote, Trash2, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Bookmark, Check, DownloadCloud, FileDown, FileUp, Highlighter, StickyNote, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import type { BookMeta, BookmarkItem, HighlightColor, NoteItem, PhraseHighlight } from '../types';
 
 interface StudyDrawerProps {
@@ -17,6 +17,7 @@ interface StudyDrawerProps {
   onRemovePhraseHighlight: (id: string) => void;
   onDownloadOffline: (onProgress: (done: number, total: number) => void) => Promise<void>;
   onExportBackup: () => void;
+  onImportBackup: (rawJson: string) => boolean;
   onClose: () => void;
 }
 
@@ -42,11 +43,14 @@ export function StudyDrawer({
   onRemovePhraseHighlight,
   onDownloadOffline,
   onExportBackup,
+  onImportBackup,
   onClose,
 }: StudyDrawerProps) {
   const [tab, setTab] = useState<'highlights' | 'bookmarks' | 'notes' | 'offline'>('highlights');
   const [colorFilter, setColorFilter] = useState<'all' | HighlightColor>('all');
   const [dlProgress, setDlProgress] = useState<{ done: number; total: number } | null>(null);
+  const [importMsg, setImportMsg] = useState('');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const notesList = Object.values(notes).sort((a, b) => b.updatedAt - a.updatedAt);
 
@@ -82,10 +86,10 @@ export function StudyDrawer({
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
+    <div onClick={onClose} className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs modal-backdrop">
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md h-full border-l flex flex-col shadow-2xl"
+        className="w-full max-w-md h-full border-l flex flex-col shadow-2xl drawer-slide-in"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',
@@ -387,18 +391,47 @@ export function StudyDrawer({
                 className="p-4 rounded-2xl border space-y-3"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
               >
-                <h3 className="font-semibold text-sm">Backup Highlights & Notes</h3>
+                <h3 className="font-semibold text-sm">Backup & Restore Study Data</h3>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Export all your personal phrase highlights, notes, and bookmarks as a portable JSON file.
+                  Export all your highlights, notes, bookmarks, and plan progress, or restore from a saved backup file.
                 </p>
-                <button
-                  onClick={onExportBackup}
-                  className="w-full py-2.5 rounded-xl border text-sm font-medium flex items-center justify-center gap-2 transition hover:opacity-85"
-                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <FileDown className="w-4 h-4" />
-                  Export Study Backup (.json)
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    onClick={onExportBackup}
+                    className="py-2.5 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition hover:opacity-85"
+                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <FileDown className="w-4 h-4" />
+                    Export (.json)
+                  </button>
+                  <button
+                    onClick={() => importInputRef.current?.click()}
+                    className="py-2.5 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition hover:opacity-85"
+                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <FileUp className="w-4 h-4" />
+                    Import (.json)
+                  </button>
+                  <input
+                    ref={importInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      file.text().then((txt) => {
+                        const ok = onImportBackup(txt);
+                        setImportMsg(ok ? 'Backup restored successfully!' : 'Invalid backup file.');
+                      });
+                    }}
+                  />
+                </div>
+                {importMsg && (
+                  <p className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
+                    {importMsg}
+                  </p>
+                )}
               </div>
             </div>
           )}

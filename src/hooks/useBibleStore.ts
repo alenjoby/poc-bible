@@ -9,6 +9,7 @@ import type {
   HistoryEntry,
   NoteItem,
   PhraseHighlight,
+  PlanProgressState,
   ReaderSettings,
   ReadingMode,
 } from '../types';
@@ -26,6 +27,7 @@ const STORAGE_KEYS = {
   offlineDone: 'poc_bible_offline_73_done_v2',
   reminder: 'poc_bible_reminder_v1',
   masteredMemory: 'poc_bible_mastered_memory_v1',
+  planProgress: 'poc_bible_plan_state_v1',
 };
 
 const DEFAULT_SETTINGS: ReaderSettings = {
@@ -98,6 +100,9 @@ export function useBibleStore() {
   const [masteredMemoryIds, setMasteredMemoryIds] = useState<string[]>(() =>
     loadJson(STORAGE_KEYS.masteredMemory, [])
   );
+  const [planProgress, setPlanProgress] = useState<PlanProgressState>(() =>
+    loadJson(STORAGE_KEYS.planProgress, { activePlanId: null, completedChapters: {} })
+  );
   const [offlineStatus, setOfflineStatus] = useState<{
     done: number;
     total: number;
@@ -158,6 +163,10 @@ export function useBibleStore() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.masteredMemory, JSON.stringify(masteredMemoryIds));
   }, [masteredMemoryIds]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.planProgress, JSON.stringify(planProgress));
+  }, [planProgress]);
 
   // Update daily reading streak
   useEffect(() => {
@@ -309,6 +318,23 @@ export function useBibleStore() {
     );
   }, []);
 
+  const setActivePlan = useCallback((planId: string | null) => {
+    setPlanProgress((prev) => ({ ...prev, activePlanId: planId }));
+  }, []);
+
+  const markPlanChapter = useCallback(
+    (planId: string, day: number, bookId: number, chapter: number, done = true) => {
+      const k = `${planId}:${day}:${bookId}:${chapter}`;
+      setPlanProgress((prev) => {
+        const next = { ...prev.completedChapters };
+        if (done) next[k] = true;
+        else delete next[k];
+        return { ...prev, activePlanId: prev.activePlanId ?? planId, completedChapters: next };
+      });
+    },
+    []
+  );
+
   const exportStudyData = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -317,6 +343,7 @@ export function useBibleStore() {
       notes,
       bookmarks,
       masteredMemoryIds,
+      planProgress,
       settings,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -326,7 +353,43 @@ export function useBibleStore() {
     a.download = `poc-bible-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [highlights, phraseHighlights, notes, bookmarks, masteredMemoryIds, settings]);
+  }, [highlights, phraseHighlights, notes, bookmarks, masteredMemoryIds, planProgress, settings]);
+
+  const importStudyData = useCallback((rawText: string): boolean => {
+    try {
+      const data = JSON.parse(rawText);
+      if (data.highlights && typeof data.highlights === 'object') {
+        setHighlights((prev) => ({ ...prev, ...data.highlights }));
+      }
+      if (Array.isArray(data.phraseHighlights)) {
+        setPhraseHighlights((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...data.phraseHighlights.filter((p: PhraseHighlight) => !seen.has(p.id))];
+        });
+      }
+      if (data.notes && typeof data.notes === 'object') {
+        setNotes((prev) => ({ ...prev, ...data.notes }));
+      }
+      if (Array.isArray(data.bookmarks)) {
+        setBookmarks((prev) => {
+          const seen = new Set(prev.map((b) => b.key));
+          return [...prev, ...data.bookmarks.filter((b: BookmarkItem) => !seen.has(b.key))];
+        });
+      }
+      if (Array.isArray(data.masteredMemoryIds)) {
+        setMasteredMemoryIds((prev) => Array.from(new Set([...prev, ...data.masteredMemoryIds])));
+      }
+      if (data.planProgress && typeof data.planProgress === 'object') {
+        setPlanProgress((prev) => ({
+          activePlanId: data.planProgress.activePlanId ?? prev.activePlanId,
+          completedChapters: { ...prev.completedChapters, ...(data.planProgress.completedChapters ?? {}) },
+        }));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   return {
     books,
@@ -354,8 +417,12 @@ export function useBibleStore() {
     setReminder,
     masteredMemoryIds,
     toggleMasteredMemory,
+    planProgress,
+    setActivePlan,
+    markPlanChapter,
     offlineStatus,
     downloadAllForOffline,
     exportStudyData,
+    importStudyData,
   };
 }

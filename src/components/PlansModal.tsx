@@ -1,37 +1,36 @@
-import { ArrowRight, BookMarked, Brain, Check, Eye, RotateCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, BookMarked, Brain, Check, Eye, Headphones, Play, RotateCw, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { MEMORY_VERSES, READING_PLANS } from '../data/readingPlans';
-import type { BookData, ReadingMode } from '../types';
-
-const PLANS_STORAGE = 'poc_bible_plan_done_v1';
+import type { BookData, BookMeta, PlanProgressState, ReadingMode } from '../types';
 
 interface PlansModalProps {
+  books: BookMeta[];
   mode: ReadingMode;
   getBook: (id: number) => Promise<BookData>;
+  planProgress: PlanProgressState;
+  onSetActivePlan: (planId: string | null) => void;
+  onTogglePlanChapter: (planId: string, day: number, bookId: number, chapter: number, done: boolean) => void;
+  onOpenPlanChapter: (planId: string, day: number, bookId: number, chapter: number, autoListen?: boolean) => void;
   masteredIds: string[];
   onToggleMastered: (id: string) => void;
-  onJump: (bookId: number, chapter: number, verse?: number) => void;
   onClose: () => void;
 }
 
 export function PlansModal({
+  books,
   mode,
   getBook,
+  planProgress,
+  onSetActivePlan,
+  onTogglePlanChapter,
+  onOpenPlanChapter,
   masteredIds,
   onToggleMastered,
-  onJump,
   onClose,
 }: PlansModalProps) {
   const [tab, setTab] = useState<'plans' | 'memory'>('plans');
-  const [doneMap, setDoneMap] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(PLANS_STORAGE) || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(planProgress.activePlanId);
 
-  // Flashcard state
   const [cardIdx, setCardIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [verseText, setVerseText] = useState('');
@@ -39,9 +38,36 @@ export function PlansModal({
   const isMl = mode === 'ml';
   const currentCard = MEMORY_VERSES[cardIdx];
 
-  useEffect(() => {
-    localStorage.setItem(PLANS_STORAGE, JSON.stringify(doneMap));
-  }, [doneMap]);
+  const builtPlans = useMemo(() => {
+    return READING_PLANS.map((p) => {
+      const days = p.buildDays(books);
+      let completedDaysCount = 0;
+      let nextDay = days[0];
+      let nextChapter = days[0]?.chapters[0];
+      let foundNext = false;
+
+      for (const d of days) {
+        const allChDone = d.chapters.every(
+          (ch) => planProgress.completedChapters[`${p.id}:${d.day}:${ch.bookId}:${ch.chapter}`]
+        );
+        if (allChDone) {
+          completedDaysCount++;
+        } else if (!foundNext) {
+          foundNext = true;
+          nextDay = d;
+          nextChapter =
+            d.chapters.find(
+              (ch) => !planProgress.completedChapters[`${p.id}:${d.day}:${ch.bookId}:${ch.chapter}`]
+            ) ?? d.chapters[0];
+        }
+      }
+
+      const pct = days.length > 0 ? Math.round((completedDaysCount / days.length) * 100) : 0;
+      return { plan: p, days, completedDaysCount, nextDay, nextChapter, pct };
+    });
+  }, [books, planProgress.completedChapters]);
+
+  const activeBuilt = builtPlans.find((b) => b.plan.id === planProgress.activePlanId) ?? null;
 
   useEffect(() => {
     if (tab !== 'memory' || !currentCard) return;
@@ -62,11 +88,6 @@ export function PlansModal({
     };
   }, [tab, currentCard, getBook, isMl]);
 
-  const toggleDay = (planId: string, day: number) => {
-    const key = `${planId}:${day}`;
-    setDoneMap((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const maskedText = verseText
     ? verseText
         .split(' ')
@@ -77,11 +98,11 @@ export function PlansModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
+        className="modal-sheet w-full sm:max-w-xl md:max-w-2xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',
@@ -125,78 +146,209 @@ export function PlansModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {tab === 'plans' &&
-            READING_PLANS.map((plan) => {
-              const completed = plan.days.filter((d) => doneMap[`${plan.id}:${d.day}`]).length;
-              return (
+          {tab === 'plans' && (
+            <>
+              {/* Active Plan Dashboard Hero */}
+              {activeBuilt && activeBuilt.nextDay && activeBuilt.nextChapter && (
                 <div
-                  key={plan.id}
-                  className="p-4 rounded-2xl border space-y-3"
-                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  className="p-4 rounded-2xl border space-y-3 shadow-xs"
+                  style={{
+                    backgroundColor: 'var(--bg-daily)',
+                    borderColor: 'var(--accent)',
+                  }}
                 >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                      {isMl ? 'സജീവ പദ്ധതി · തുടരുക' : 'Active Plan · Where You Left Off'}
+                    </span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                      Day {activeBuilt.nextDay.day} / {activeBuilt.days.length} · {activeBuilt.pct}%
+                    </span>
+                  </div>
+
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-semibold text-sm">{isMl ? plan.titleMl : plan.titleEn}</h3>
-                      <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-                        {completed}/{plan.days.length}
-                      </span>
-                    </div>
+                    <h3 className="font-semibold text-base">
+                      {isMl ? activeBuilt.plan.titleMl : activeBuilt.plan.titleEn}
+                    </h3>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                      {isMl ? plan.descMl : plan.descEn}
+                      {isMl
+                        ? `ഇന്നത്തെ വായന (Day ${activeBuilt.nextDay.day}): ${activeBuilt.nextDay.titleMl}`
+                        : `Today's Reading (Day ${activeBuilt.nextDay.day}): ${activeBuilt.nextDay.titleEn}`}
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    {plan.days.map((d) => {
-                      const isDone = Boolean(doneMap[`${plan.id}:${d.day}`]);
-                      return (
-                        <div
-                          key={d.day}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl border"
-                          style={{
-                            backgroundColor: isDone ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                            borderColor: isDone ? 'var(--accent)' : 'var(--border-subtle)',
-                          }}
-                        >
-                          <button
-                            onClick={() => toggleDay(plan.id, d.day)}
-                            className="w-5 h-5 rounded-md border flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: isDone ? 'var(--accent)' : 'transparent',
-                              borderColor: isDone ? 'var(--accent)' : 'var(--text-muted)',
-                              color: '#FFFFFF',
-                            }}
-                            title="Mark complete"
-                          >
-                            {isDone && <Check className="w-3.5 h-3.5" />}
-                          </button>
+                  <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+                    <div
+                      className="h-full transition-all duration-300 rounded-full"
+                      style={{ width: `${Math.max(4, activeBuilt.pct)}%`, backgroundColor: 'var(--accent)' }}
+                    />
+                  </div>
 
-                          <button
-                            onClick={() => {
-                              onJump(d.bookId, d.chapter);
-                              onClose();
-                            }}
-                            className="flex-1 text-left text-xs font-medium truncate hover:opacity-80"
-                          >
-                            Day {d.day}: {isMl ? d.labelMl : d.labelEn}
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              onJump(d.bookId, d.chapter);
-                              onClose();
-                            }}
-                            className="p-1 opacity-70 hover:opacity-100"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => {
+                        onOpenPlanChapter(
+                          activeBuilt.plan.id,
+                          activeBuilt.nextDay!.day,
+                          activeBuilt.nextChapter!.bookId,
+                          activeBuilt.nextChapter!.chapter,
+                          false
+                        );
+                        onClose();
+                      }}
+                      className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {isMl ? 'വായന തുടരുക' : 'Continue Reading'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        onOpenPlanChapter(
+                          activeBuilt.plan.id,
+                          activeBuilt.nextDay!.day,
+                          activeBuilt.nextChapter!.bookId,
+                          activeBuilt.nextChapter!.chapter,
+                          true
+                        );
+                        onClose();
+                      }}
+                      className="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5"
+                      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <Headphones className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                      {isMl ? 'ഇന്നത്തെ ഭാഗം കേൾക്കുക' : 'Listen to Today'}
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+              )}
+
+              {/* Plan Catalog */}
+              <div className="space-y-3">
+                {builtPlans.map(({ plan, days, completedDaysCount, nextDay, nextChapter, pct }) => {
+                  const isActive = planProgress.activePlanId === plan.id;
+                  const isExpanded = expandedPlanId === plan.id;
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className="p-4 rounded-2xl border space-y-3"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-sm">
+                            {isMl ? plan.titleMl : plan.titleEn}
+                          </h3>
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                            {isMl ? plan.descMl : plan.descEn}
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--accent)' }}>
+                          {completedDaysCount}/{days.length}d ({pct}%)
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => {
+                            onSetActivePlan(plan.id);
+                            if (nextDay && nextChapter) {
+                              onOpenPlanChapter(plan.id, nextDay.day, nextChapter.bookId, nextChapter.chapter, false);
+                              onClose();
+                            }
+                          }}
+                          className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white"
+                          style={{ backgroundColor: 'var(--accent)' }}
+                        >
+                          {isActive
+                            ? isMl ? 'തുടരുക' : 'Resume'
+                            : completedDaysCount > 0
+                              ? isMl ? 'വീണ്ടും തുടങ്ങുക' : 'Resume Plan'
+                              : isMl ? 'ആരംഭിക്കുക' : 'Start Plan'}
+                        </button>
+                        <button
+                          onClick={() => setExpandedPlanId(isExpanded ? null : plan.id)}
+                          className="px-3 py-1.5 rounded-full border text-xs font-medium"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                        >
+                          {isExpanded ? (isMl ? 'ദിവസങ്ങൾ മറയ്ക്കുക' : 'Hide Days') : isMl ? 'ദിവസങ്ങൾ കാണുക' : 'View Days'}
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="space-y-1.5 max-h-60 overflow-y-auto pt-1 pr-1">
+                          {days.map((d) => {
+                            const allDone = d.chapters.every(
+                              (ch) => planProgress.completedChapters[`${plan.id}:${d.day}:${ch.bookId}:${ch.chapter}`]
+                            );
+                            return (
+                              <div
+                                key={d.day}
+                                className="flex items-center justify-between gap-2 p-2.5 rounded-xl border"
+                                style={{
+                                  backgroundColor: allDone ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                                  borderColor: allDone ? 'var(--accent)' : 'var(--border-subtle)',
+                                }}
+                              >
+                                <button
+                                  onClick={() =>
+                                    d.chapters.forEach((ch) =>
+                                      onTogglePlanChapter(plan.id, d.day, ch.bookId, ch.chapter, !allDone)
+                                    )
+                                  }
+                                  className="w-5 h-5 rounded-md border flex items-center justify-center shrink-0"
+                                  style={{
+                                    backgroundColor: allDone ? 'var(--accent)' : 'transparent',
+                                    borderColor: allDone ? 'var(--accent)' : 'var(--text-muted)',
+                                    color: '#FFFFFF',
+                                  }}
+                                  title="Mark day complete"
+                                >
+                                  {allDone && <Check className="w-3.5 h-3.5" />}
+                                </button>
+
+                                <button
+                                  onClick={() => {
+                                    onSetActivePlan(plan.id);
+                                    const first = d.chapters[0];
+                                    if (first) {
+                                      onOpenPlanChapter(plan.id, d.day, first.bookId, first.chapter, false);
+                                      onClose();
+                                    }
+                                  }}
+                                  className="flex-1 text-left text-xs font-medium truncate hover:opacity-80"
+                                >
+                                  Day {d.day}: {isMl ? d.titleMl : d.titleEn}
+                                </button>
+
+                                <button
+                                  onClick={() => {
+                                    onSetActivePlan(plan.id);
+                                    const first = d.chapters[0];
+                                    if (first) {
+                                      onOpenPlanChapter(plan.id, d.day, first.bookId, first.chapter, false);
+                                      onClose();
+                                    }
+                                  }}
+                                  className="p-1 opacity-70 hover:opacity-100"
+                                >
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {tab === 'memory' && currentCard && (
             <div className="space-y-4">
