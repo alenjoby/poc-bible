@@ -34,6 +34,7 @@ import { SearchModal } from './components/SearchModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SituationsModal } from './components/SituationsModal';
 import { StudyDrawer } from './components/StudyDrawer';
+import { TabletSidebar } from './components/TabletSidebar';
 import { VerseCardModal } from './components/VerseCardModal';
 import { getCharacterArt } from './data/chapterArt';
 import { getCrossRefs } from './data/crossRefs';
@@ -406,7 +407,7 @@ export function App() {
   return (
     <div
       className={`min-h-[100dvh] transition-colors duration-200 overflow-x-hidden ${
-        showAudio ? 'pb-32' : 'pb-6'
+        showAudio ? 'pb-32' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
       }`}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -429,7 +430,7 @@ export function App() {
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <div className="max-w-3xl lg:max-w-4xl mx-auto px-2 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="max-w-7xl mx-auto px-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-1.5 sm:gap-2">
           <button
             onClick={() => setShowPicker(true)}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-medium min-w-0 flex-1 sm:flex-initial max-w-[144px] sm:max-w-[260px] transition hover:opacity-85"
@@ -514,9 +515,18 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Reading Canvas */}
-      <main className="max-w-3xl lg:max-w-4xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
-        <InstallBanner />
+      {/* Tablet/Desktop Split Shell + Main Reading Canvas */}
+      <div className="max-w-7xl mx-auto lg:flex lg:items-start">
+        <TabletSidebar
+          books={books}
+          mode={settings.mode}
+          currentBookId={bookId}
+          currentChapter={chapterNum}
+          onSelect={(b, c) => navigateTo(b, c)}
+        />
+
+        <main className="flex-1 min-w-0 max-w-3xl mx-auto px-3 sm:px-6 md:px-8 pt-4 sm:pt-6">
+          <InstallBanner />
 
         {/* One-Tap Resume Listening Card for Busy Working Parents */}
         {audioResume && resumeBookMeta && !showAudio && (
@@ -545,7 +555,7 @@ export function App() {
         )}
 
         {/* Quick Devotional, Situations & Ergonomics Strip */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-3 mb-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto md:flex-wrap pb-3 mb-3">
           <button
             onClick={() => setShowSituations(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
@@ -640,83 +650,90 @@ export function App() {
           </button>
         </div>
 
-        {/* Daily Verse Card (Distinct Devotional Background) */}
-        {showDailyBanner && dailyVerse && (
+        {/* Tablet 2-Column Editorial Spread: Today's Word + Sacred Character Artwork */}
+        {((showDailyBanner && dailyVerse) || (showArt && currentMeta)) && (
           <div
-            className="mb-5 p-4 rounded-2xl border relative shadow-xs"
-            style={{
-              backgroundColor: 'var(--bg-daily)',
-              borderColor: 'var(--border-daily)',
-              borderLeftWidth: '4px',
-              borderLeftColor: 'var(--accent)',
-            }}
+            className={`mb-5 grid grid-cols-1 gap-4 ${
+              showDailyBanner && dailyVerse && showArt && currentMeta ? 'md:grid-cols-2' : ''
+            }`}
           >
-            <button
-              onClick={() => {
-                localStorage.setItem(
-                  'poc_bible_daily_dismissed_date',
-                  new Date().toISOString().slice(0, 10)
-                );
-                setShowDailyBanner(false);
-              }}
-              className="absolute top-3 right-3 p-1 opacity-50 hover:opacity-100"
-              title="Dismiss for today"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--accent)' }}>
-              <Sparkles className="w-3.5 h-3.5" />
-              Today’s Word · {dailyVerse.theme}
-            </div>
-            <button
-              onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
-              className="text-left space-y-1 w-full pr-6"
-            >
-              {isMl ? (
-                <>
-                  <p className={`${mlFontClass} text-sm leading-relaxed`}>{dailyVerse.ml}</p>
-                  <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                    {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-en-serif text-sm italic leading-relaxed">"{dailyVerse.en}"</p>
-                  <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                    {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
-                  </p>
-                </>
-              )}
-            </button>
-          </div>
-        )}
+            {showDailyBanner && dailyVerse && (
+              <div
+                className="p-4 rounded-2xl border relative shadow-xs flex flex-col justify-center"
+                style={{
+                  backgroundColor: 'var(--bg-daily)',
+                  borderColor: 'var(--border-daily)',
+                  borderLeftWidth: '4px',
+                  borderLeftColor: 'var(--accent)',
+                }}
+              >
+                <button
+                  onClick={() => {
+                    localStorage.setItem(
+                      'poc_bible_daily_dismissed_date',
+                      new Date().toISOString().slice(0, 10)
+                    );
+                    setShowDailyBanner(false);
+                  }}
+                  className="absolute top-3 right-3 p-1 opacity-50 hover:opacity-100"
+                  title="Dismiss for today"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--accent)' }}>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Today’s Word · {dailyVerse.theme}
+                </div>
+                <button
+                  onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
+                  className="text-left space-y-1 w-full pr-6"
+                >
+                  {isMl ? (
+                    <>
+                      <p className={`${mlFontClass} text-sm leading-relaxed`}>{dailyVerse.ml}</p>
+                      <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                        {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-en-serif text-sm italic leading-relaxed">"{dailyVerse.en}"</p>
+                      <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                        {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
+                      </p>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
 
-        {/* Contextual Sacred Character Illustration Banner */}
-        {showArt && currentMeta && (
-          <div
-            className="mb-5 rounded-3xl overflow-hidden border relative h-40 sm:h-52 shadow-sm"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            <img
-              src={characterArt.image}
-              alt={isMl ? characterArt.characterMl : characterArt.characterEn}
-              className="w-full h-full object-cover transition-all duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 sm:p-5 text-white">
-              <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest opacity-85">
-                {currentMeta.testament === 'DC'
-                  ? 'Deuterocanonical'
-                  : currentMeta.testament === 'OT'
-                    ? 'Old Testament'
-                    : 'New Testament'}
+            {showArt && currentMeta && (
+              <div
+                className="rounded-3xl overflow-hidden border relative h-40 sm:h-48 md:h-full md:min-h-[168px] shadow-sm"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <img
+                  src={characterArt.image}
+                  alt={isMl ? characterArt.characterMl : characterArt.characterEn}
+                  className="w-full h-full object-cover transition-all duration-500"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 sm:p-5 text-white">
+                  <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest opacity-85">
+                    {currentMeta.testament === 'DC'
+                      ? 'Deuterocanonical'
+                      : currentMeta.testament === 'OT'
+                        ? 'Old Testament'
+                        : 'New Testament'}
+                  </div>
+                  <div className={`${isMl ? mlFontClass : 'font-en-serif'} text-base sm:text-xl font-semibold leading-snug mt-0.5`}>
+                    {isMl ? characterArt.characterMl : characterArt.characterEn}
+                  </div>
+                  <div className="text-[11px] sm:text-xs opacity-80">
+                    {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+                  </div>
+                </div>
               </div>
-              <div className={`${isMl ? mlFontClass : 'font-en-serif'} text-base sm:text-xl font-semibold leading-snug mt-0.5`}>
-                {isMl ? characterArt.characterMl : characterArt.characterEn}
-              </div>
-              <div className="text-[11px] sm:text-xs opacity-80">
-                {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
-              </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -1107,6 +1124,7 @@ export function App() {
           </p>
         </footer>
       </main>
+      </div>
 
       {copiedToast && (
         <div

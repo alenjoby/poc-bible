@@ -94,6 +94,14 @@ export function useBibleStore() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
+    const themeColors: Record<string, string> = {
+      paper: '#FAF7F2',
+      sepia: '#F4ECD8',
+      slate: '#141619',
+      amoled: '#060607',
+    };
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', themeColors[settings.theme] ?? '#8B2635');
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
   }, [settings]);
 

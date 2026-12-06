@@ -52,7 +52,7 @@ export function BookPickerModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
       <div
-        className="w-full sm:max-w-xl h-[90dvh] sm:h-[80dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
+        className="w-full sm:max-w-xl md:max-w-2xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           color: 'var(--text-primary)',
@@ -160,7 +160,7 @@ export function BookPickerModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {filteredBooks.map((b) => {
                   const isCurrent = b.id === currentBookId;
                   return (
@@ -201,7 +201,7 @@ export function BookPickerModal({
         ) : (
           /* Chapter Grid */
           <div className="flex-1 overflow-y-auto p-5">
-            <div className="grid grid-cols-5 sm:grid-cols-7 gap-2.5">
+            <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
               {Array.from(
                 { length: mode === 'ml' ? pickedBook.chaptersMl : pickedBook.chaptersEn },
                 (_, i) => i + 1

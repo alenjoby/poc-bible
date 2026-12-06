@@ -526,7 +526,7 @@ export function AudioPlayerBar({
 
   return (
     <div
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(95vw,560px)] rounded-2xl border shadow-xl backdrop-blur-md px-3 sm:px-4 py-2.5 sm:py-3"
+      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 w-[min(95vw,560px)] rounded-2xl border shadow-xl backdrop-blur-md px-3 sm:px-4 py-2.5 sm:py-3"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         color: 'var(--text-primary)',
