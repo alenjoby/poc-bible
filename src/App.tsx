@@ -139,6 +139,13 @@ export function App() {
 
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
   const [selectedPhrase, setSelectedPhrase] = useState('');
+  const [highlightedJumpVerse, setHighlightedJumpVerse] = useState<number | null>(null);
+  const [returnOrigin, setReturnOrigin] = useState<{
+    bookId: number;
+    chapter: number;
+    verse: number;
+    label: string;
+  } | null>(null);
   const [comparedVerses, setComparedVerses] = useState<Set<number>>(new Set());
   const [showIntro, setShowIntro] = useState(false);
   const [showArt, setShowArt] = useState(true);
@@ -266,14 +273,21 @@ export function App() {
         const el = document.getElementById(`verse-${targetVerse}`);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setHighlightedJumpVerse(targetVerse);
           setTargetVerse(null);
         }
-      }, 80);
+      }, 100);
       return () => window.clearTimeout(id);
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
   }, [loadingBook, targetVerse, bookId, chapterNum, currentChapter]);
+
+  useEffect(() => {
+    if (!highlightedJumpVerse) return;
+    const t = window.setTimeout(() => setHighlightedJumpVerse(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [highlightedJumpVerse]);
 
   useEffect(() => {
     if (!audioActiveVerse) return;
@@ -334,8 +348,10 @@ export function App() {
   };
 
   const navigateTo = useCallback(
-    (bId: number, ch: number, verse?: number) => {
+    (bId: number, ch: number, verse?: number, clearReturn = true) => {
       if (bId !== bookId) setLoadingBook(true);
+      if (clearReturn) setReturnOrigin(null);
+      setHighlightedJumpVerse(null);
       setBookId(bId);
       setChapterNum(ch);
       if (verse) setTargetVerse(verse);
@@ -810,6 +826,7 @@ export function App() {
               const isBookmarked = bookmarks.some((b) => b.key === key);
               const isSelected = selectedVerse?.v === v.v;
               const isAudioActive = audioActiveVerse === v.v;
+              const isJumpHighlighted = highlightedJumpVerse === v.v;
               const isCompared = comparedVerses.has(v.v);
               const hlBg = hl ? `var(--hl-${hl})` : undefined;
               const refs = isSelected ? getCrossRefs(bookId, chapterNum, v.v) : [];
@@ -843,12 +860,16 @@ export function App() {
                       setSelectedPhrase('');
                       setSelectedVerse((cur) => (cur?.v === v.v ? null : v));
                     }}
-                    className="rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border"
+                    className={`rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
+                      isJumpHighlighted ? 'verse-jump-highlight' : ''
+                    }`}
                     style={{
-                      backgroundColor: isAudioActive
-                        ? 'var(--accent-soft)'
-                        : hlBg || (isSelected ? 'var(--bg-surface)' : 'transparent'),
-                      borderColor: isSelected || isAudioActive ? 'var(--accent)' : 'transparent',
+                      backgroundColor:
+                        isAudioActive || isJumpHighlighted
+                          ? 'var(--accent-soft)'
+                          : hlBg || (isSelected ? 'var(--bg-surface)' : 'transparent'),
+                      borderColor:
+                        isSelected || isAudioActive || isJumpHighlighted ? 'var(--accent)' : 'transparent',
                     }}
                   >
                     <div className="flex items-start gap-2 sm:gap-3">
@@ -1045,7 +1066,15 @@ export function App() {
                             {refs.map((r) => (
                               <button
                                 key={`${r.bookId}-${r.chapter}-${r.verse}`}
-                                onClick={() => navigateTo(r.bookId, r.chapter, r.verse)}
+                                onClick={() => {
+                                  setReturnOrigin({
+                                    bookId,
+                                    chapter: chapterNum,
+                                    verse: v.v,
+                                    label: `${isMl ? currentMeta?.mlAbbr : currentMeta?.enAbbr} ${chapterNum}:${v.v}`,
+                                  });
+                                  navigateTo(r.bookId, r.chapter, r.verse, false);
+                                }}
                                 className="px-2 py-0.5 rounded-full font-medium transition hover:opacity-85"
                                 style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                               >
@@ -1125,6 +1154,21 @@ export function App() {
         </footer>
       </main>
       </div>
+
+      {returnOrigin && !showAudio && (
+        <button
+          onClick={() => {
+            const origin = returnOrigin;
+            setReturnOrigin(null);
+            navigateTo(origin.bookId, origin.chapter, origin.verse, false);
+          }}
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-white shadow-lg transition hover:opacity-90"
+          style={{ backgroundColor: 'var(--accent)' }}
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          Back to {returnOrigin.label}
+        </button>
+      )}
 
       {copiedToast && (
         <div

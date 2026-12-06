@@ -94,6 +94,22 @@ html, body {
   font-family: 'Manjari', 'Noto Sans Malayalam', sans-serif;
 }
 
+@keyframes jumpPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(139, 38, 53, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(139, 38, 53, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(139, 38, 53, 0);
+  }
+}
+
+.verse-jump-highlight {
+  animation: jumpPulse 1.4s ease-out 2;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
