@@ -5,6 +5,7 @@ import { malayalamToManglish, normalizePhonetic } from '../utils/manglish';
 
 interface BookPickerModalProps {
   books: BookMeta[];
+  mode: 'ml' | 'en';
   currentBookId: number;
   currentChapter: number;
   history: HistoryEntry[];
@@ -14,6 +15,7 @@ interface BookPickerModalProps {
 
 export function BookPickerModal({
   books,
+  mode,
   currentBookId,
   currentChapter,
   history,
@@ -76,7 +78,7 @@ export function BookPickerModal({
               </h2>
               {pickedBook && (
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Choose a chapter (1 to {pickedBook.chapters})
+                  Choose a chapter (1 to {mode === 'ml' ? pickedBook.chaptersMl : pickedBook.chaptersEn})
                 </p>
               )}
             </div>
@@ -187,7 +189,7 @@ export function BookPickerModal({
                           </span>
                         )}
                         <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                          {b.chapters} ch
+                          {mode === 'ml' ? b.chaptersMl : b.chaptersEn} ch
                         </span>
                       </div>
                     </button>
@@ -200,7 +202,10 @@ export function BookPickerModal({
           /* Chapter Grid */
           <div className="flex-1 overflow-y-auto p-5">
             <div className="grid grid-cols-5 sm:grid-cols-7 gap-2.5">
-              {Array.from({ length: pickedBook.chapters }, (_, i) => i + 1).map((ch) => {
+              {Array.from(
+                { length: mode === 'ml' ? pickedBook.chaptersMl : pickedBook.chaptersEn },
+                (_, i) => i + 1
+              ).map((ch) => {
                 const isActive = pickedBook.id === currentBookId && ch === currentChapter;
                 return (
                   <button

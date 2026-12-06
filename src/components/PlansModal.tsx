@@ -42,9 +42,10 @@ export function PlansModal({ mode, getBook, onJump, onClose }: PlansModalProps) 
     getBook(currentCard.bookId)
       .then((b) => {
         if (!active) return;
-        const ch = b.chapters.find((c) => c.chapter === currentCard.chapter);
+        const list = isMl ? b.mlChapters : b.enChapters;
+        const ch = list.find((c) => c.chapter === currentCard.chapter);
         const v = ch?.verses.find((x) => x.v === currentCard.verse);
-        if (v) setVerseText(isMl ? v.ml : v.en);
+        if (v) setVerseText(v.text);
       })
       .catch(() => {});
     return () => {

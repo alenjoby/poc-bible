@@ -1,7 +1,7 @@
 import { Check, Download, Link2, MessageCircle, Share2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GALLERY_ARTWORKS } from '../data/chapterArt';
-import type { ReadingMode, Verse } from '../types';
+import type { ReadingMode } from '../types';
 
 interface VerseCardModalProps {
   bookId: number;
@@ -10,7 +10,9 @@ interface VerseCardModalProps {
   chapter: number;
   defaultMode: ReadingMode;
   characterImage: string;
-  verse: Verse;
+  verseNum: number;
+  mlText: string;
+  enText: string;
   onClose: () => void;
 }
 
@@ -52,7 +54,9 @@ export function VerseCardModal({
   chapter,
   defaultMode,
   characterImage,
-  verse,
+  verseNum,
+  mlText,
+  enText,
   onClose,
 }: VerseCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -65,7 +69,7 @@ export function VerseCardModal({
   const [langMode, setLangMode] = useState<ReadingMode>(defaultMode);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const deepLink = `${window.location.origin}/?book=${bookId}&ch=${chapter}&v=${verse.v}&lang=${langMode}`;
+  const deepLink = `${window.location.origin}/?book=${bookId}&ch=${chapter}&v=${verseNum}&lang=${langMode}`;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -123,8 +127,8 @@ export function VerseCardModal({
 
       const lines =
         langMode === 'ml'
-          ? wrapText(ctx, verse.ml, maxW)
-          : wrapText(ctx, `"${verse.en}"`, maxW);
+          ? wrapText(ctx, mlText || enText, maxW)
+          : wrapText(ctx, `"${enText || mlText}"`, maxW);
 
       const lineGap = Math.round(fontSize * 1.55);
       const blockHeight = lines.length * lineGap;
@@ -138,7 +142,7 @@ export function VerseCardModal({
       ctx.fillStyle = accentColor;
       ctx.font = '600 32px "Noto Sans Malayalam", "Plus Jakarta Sans", sans-serif';
       const refLabel =
-        langMode === 'ml' ? `${bookMl} ${chapter}:${verse.v}` : `${bookEn} ${chapter}:${verse.v}`;
+        langMode === 'ml' ? `${bookMl} ${chapter}:${verseNum}` : `${bookEn} ${chapter}:${verseNum}`;
       ctx.fillText(refLabel, W / 2, H - 125);
     };
 
@@ -151,7 +155,7 @@ export function VerseCardModal({
     } else {
       drawContent();
     }
-  }, [bgType, selectedArtUrl, solidTheme, ratio, langMode, bookEn, bookMl, chapter, verse]);
+  }, [bgType, selectedArtUrl, solidTheme, ratio, langMode, bookEn, bookMl, chapter, verseNum, mlText, enText]);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -167,7 +171,7 @@ export function VerseCardModal({
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${bookEn.replace(/\s+/g, '-')}-${chapter}-${verse.v}-${ratio.id}.png`;
+    a.download = `${bookEn.replace(/\s+/g, '-')}-${chapter}-${verseNum}-${ratio.id}.png`;
     a.click();
   };
 
@@ -182,11 +186,11 @@ export function VerseCardModal({
       const file = new File([blob], 'poc-bible-verse.png', { type: 'image/png' });
       const text =
         langMode === 'ml'
-          ? `${verse.ml}\n- ${bookMl} ${chapter}:${verse.v}\n${deepLink}`
-          : `"${verse.en}"\n- ${bookEn} ${chapter}:${verse.v}\n${deepLink}`;
+          ? `${mlText}\n- ${bookMl} ${chapter}:${verseNum}\n${deepLink}`
+          : `"${enText}"\n- ${bookEn} ${chapter}:${verseNum}\n${deepLink}`;
       try {
         await navigator.share({
-          title: `${bookEn} ${chapter}:${verse.v}`,
+          title: `${bookEn} ${chapter}:${verseNum}`,
           text,
           files: [file],
         });
@@ -199,8 +203,8 @@ export function VerseCardModal({
   const handleWhatsAppShare = () => {
     const text =
       langMode === 'ml'
-        ? `${verse.ml}\n\n${bookMl} ${chapter}:${verse.v}\n${deepLink}`
-        : `"${verse.en}"\n\n${bookEn} ${chapter}:${verse.v}\n${deepLink}`;
+        ? `${mlText}\n\n${bookMl} ${chapter}:${verseNum}\n${deepLink}`
+        : `"${enText}"\n\n${bookEn} ${chapter}:${verseNum}\n${deepLink}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 

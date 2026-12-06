@@ -9,13 +9,14 @@ export interface BookMeta {
   enAbbr: string;
   mlAbbr: string;
   chapters: number;
+  chaptersMl: number;
+  chaptersEn: number;
   hasIntro: boolean;
 }
 
 export interface Verse {
   v: number;
-  ml: string;
-  en: string;
+  text: string;
 }
 
 export interface SectionTitle {
@@ -34,7 +35,8 @@ export interface BookData {
   mlName: string;
   enName: string;
   intro: string;
-  chapters: ChapterData[];
+  mlChapters: ChapterData[];
+  enChapters: ChapterData[];
 }
 
 export type ReadingMode = 'ml' | 'en';

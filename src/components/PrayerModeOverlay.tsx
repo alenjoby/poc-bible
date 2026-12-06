@@ -47,11 +47,11 @@ export function PrayerModeOverlay({
       <div className="max-w-4xl mx-auto text-center my-auto px-1 overflow-y-auto max-h-[68dvh]">
         {mode === 'ml' ? (
           <p className="font-ml-noto text-[clamp(1.25rem,4.5vw,2.35rem)] leading-relaxed font-medium">
-            {current.ml}
+            {current.text}
           </p>
         ) : (
           <p className="font-en-serif text-[clamp(1.2rem,4.2vw,2.25rem)] leading-relaxed italic">
-            "{current.en}"
+            "{current.text}"
           </p>
         )}
       </div>

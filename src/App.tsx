@@ -124,17 +124,26 @@ export function App() {
     bookEn: string;
     bookMl: string;
   } | null>(null);
-  const [showDailyBanner, setShowDailyBanner] = useState(true);
+  const [showDailyBanner, setShowDailyBanner] = useState(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return localStorage.getItem('poc_bible_daily_dismissed_date') !== today;
+  });
 
   // Auto-hide header on scroll
   const [chromeVisible, setChromeVisible] = useState(true);
   const lastScrollY = useRef(0);
   const touchStartX = useRef<number | null>(null);
 
+  const isMl = settings.mode === 'ml';
   const currentMeta = useMemo(() => books.find((b) => b.id === bookId), [books, bookId]);
+  const maxChapters = currentMeta ? (isMl ? currentMeta.chaptersMl : currentMeta.chaptersEn) : 1;
+  const activeChaptersList = useMemo(
+    () => (bookData ? (isMl ? bookData.mlChapters : bookData.enChapters) : []),
+    [bookData, isMl]
+  );
   const currentChapter = useMemo(
-    () => bookData?.chapters.find((c) => c.chapter === chapterNum) ?? null,
-    [bookData, chapterNum]
+    () => activeChaptersList.find((c) => c.chapter === chapterNum) ?? activeChaptersList[0] ?? null,
+    [activeChaptersList, chapterNum]
   );
 
   const characterArt = useMemo(
@@ -173,13 +182,15 @@ export function App() {
     if (!meta) return;
     getBook(ref.bookId)
       .then((b) => {
-        const ch = b.chapters.find((c) => c.chapter === ref.chapter);
-        const v = ch?.verses.find((x) => x.v === ref.verse);
-        if (v) {
+        const mlCh = b.mlChapters.find((c) => c.chapter === ref.chapter);
+        const enCh = b.enChapters.find((c) => c.chapter === ref.chapter);
+        const mlV = mlCh?.verses.find((x) => x.v === ref.verse);
+        const enV = enCh?.verses.find((x) => x.v === ref.verse);
+        if (mlV || enV) {
           setDailyVerse({
             ...ref,
-            ml: v.ml,
-            en: v.en,
+            ml: mlV?.text ?? '',
+            en: enV?.text ?? '',
             bookEn: meta.enName,
             bookMl: meta.mlName,
           });
@@ -240,24 +251,28 @@ export function App() {
       navigateTo(bookId, chapterNum - 1);
     } else if (bookId > 1) {
       const prevMeta = books.find((b) => b.id === bookId - 1);
-      if (prevMeta) navigateTo(prevMeta.id, prevMeta.chapters);
+      if (prevMeta) navigateTo(prevMeta.id, isMl ? prevMeta.chaptersMl : prevMeta.chaptersEn);
     }
-  }, [bookId, chapterNum, books, navigateTo]);
+  }, [bookId, chapterNum, books, navigateTo, isMl]);
 
   const goNextChapter = useCallback(() => {
-    if (currentMeta && chapterNum < currentMeta.chapters) {
+    if (currentMeta && chapterNum < maxChapters) {
       navigateTo(bookId, chapterNum + 1);
     } else if (bookId < books.length) {
       navigateTo(bookId + 1, 1);
     }
-  }, [bookId, chapterNum, currentMeta, books.length, navigateTo]);
+  }, [bookId, chapterNum, currentMeta, maxChapters, books.length, navigateTo]);
 
   const setLanguageMode = (mode: ReadingMode) => {
     setSettings({ ...settings, mode });
+    if (currentMeta) {
+      const targetMax = mode === 'ml' ? currentMeta.chaptersMl : currentMeta.chaptersEn;
+      if (chapterNum > targetMax) setChapterNum(targetMax);
+    }
   };
 
   const copyVerse = (v: Verse) => {
-    const text = settings.mode === 'ml' ? v.ml : v.en;
+    const text = v.text;
     const ref =
       settings.mode === 'ml'
         ? `${currentMeta?.mlName ?? ''} ${chapterNum}:${v.v}`
@@ -269,7 +284,6 @@ export function App() {
   };
 
   const mlFontClass = settings.mlFont === 'manjari' ? 'font-ml-manjari' : 'font-ml-noto';
-  const isMl = settings.mode === 'ml';
 
   // Group section headings by `after` verse index (only in Malayalam mode)
   const titlesByAfter = useMemo(() => {
@@ -285,7 +299,9 @@ export function App() {
 
   return (
     <div
-      className="min-h-[100dvh] transition-colors duration-200 pb-28 overflow-x-hidden"
+      className={`min-h-[100dvh] transition-colors duration-200 overflow-x-hidden ${
+        showAudio ? 'pb-32' : 'pb-6'
+      }`}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -297,9 +313,9 @@ export function App() {
         else if (dx < -95) goNextChapter();
       }}
     >
-      {/* Top Floating Header - Responsive from 280px mini phones to 4K desktops */}
+      {/* Top Floating Header - Safe-area padded for iPhone notch / Dynamic Island */}
       <header
-        className={`sticky top-0 z-30 border-b backdrop-blur-md transition-transform duration-300 ${
+        className={`sticky top-0 z-30 border-b backdrop-blur-md transition-transform duration-300 pt-[env(safe-area-inset-top)] ${
           chromeVisible ? 'translate-y-0' : '-translate-y-full'
         }`}
         style={{
@@ -451,9 +467,15 @@ export function App() {
             }}
           >
             <button
-              onClick={() => setShowDailyBanner(false)}
+              onClick={() => {
+                localStorage.setItem(
+                  'poc_bible_daily_dismissed_date',
+                  new Date().toISOString().slice(0, 10)
+                );
+                setShowDailyBanner(false);
+              }}
               className="absolute top-3 right-3 p-1 opacity-50 hover:opacity-100"
-              title="Dismiss"
+              title="Dismiss for today"
             >
               <X className="w-4 h-4" />
             </button>
@@ -617,9 +639,9 @@ export function App() {
                         style={{ fontSize: `${settings.fontSize}px`, lineHeight: settings.lineHeight }}
                       >
                         {isMl ? (
-                          <p className={mlFontClass}>{v.ml}</p>
+                          <p className={mlFontClass}>{v.text}</p>
                         ) : (
-                          <p className="font-en-serif">{v.en}</p>
+                          <p className="font-en-serif">{v.text}</p>
                         )}
 
                         {note && (
@@ -781,12 +803,12 @@ export function App() {
               className="text-xs font-medium px-2 sm:px-3 py-2 rounded-lg"
               style={{ color: 'var(--text-muted)' }}
             >
-              Ch {chapterNum} / {currentMeta.chapters}
+              Ch {chapterNum} / {maxChapters}
             </button>
 
             <button
               onClick={goNextChapter}
-              disabled={bookId === books.length && chapterNum === currentMeta.chapters}
+              disabled={bookId === books.length && chapterNum === maxChapters}
               className="flex items-center gap-1 px-3 sm:px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium disabled:opacity-30 transition hover:opacity-85"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
             >
@@ -898,6 +920,7 @@ export function App() {
       {showPicker && (
         <BookPickerModal
           books={books}
+          mode={settings.mode}
           currentBookId={bookId}
           currentChapter={chapterNum}
           history={history}
@@ -909,6 +932,7 @@ export function App() {
       {showSearch && (
         <SearchModal
           books={books}
+          mode={settings.mode}
           getBook={getBook}
           onJump={(b, c, v) => navigateTo(b, c, v)}
           onClose={() => setShowSearch(false)}
@@ -965,7 +989,17 @@ export function App() {
           chapter={chapterNum}
           defaultMode={settings.mode}
           characterImage={characterArt.image}
-          verse={cardVerse}
+          verseNum={cardVerse.v}
+          mlText={
+            bookData?.mlChapters
+              .find((c) => c.chapter === chapterNum)
+              ?.verses.find((x) => x.v === cardVerse.v)?.text ?? cardVerse.text
+          }
+          enText={
+            bookData?.enChapters
+              .find((c) => c.chapter === chapterNum)
+              ?.verses.find((x) => x.v === cardVerse.v)?.text ?? cardVerse.text
+          }
           onClose={() => setCardVerse(null)}
         />
       )}

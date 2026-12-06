@@ -118,8 +118,7 @@ for (const meta of BOOK_META) {
 
   const mlName = mlBook.name.replace(/\u200c|\u200d/g, (m) => m).trim();
   let intro = '';
-  const mlChapters = new Map();
-
+  const mlChapters = [];
   for (const ch of mlBook.chapters) {
     const chNum = Number(ch.chapterId);
     if (Number.isNaN(chNum)) {
@@ -128,38 +127,31 @@ for (const meta of BOOK_META) {
       }
       continue;
     }
-    mlChapters.set(chNum, ch);
-  }
-
-  const enChapters = new Map(enBook.chapters.map((c) => [Number(c.chapter), c]));
-  const maxChapter = Math.max(...mlChapters.keys(), ...enChapters.keys());
-
-  const chapters = [];
-  for (let chNum = 1; chNum <= maxChapter; chNum++) {
-    const mlCh = mlChapters.get(chNum);
-    const enCh = enChapters.get(chNum);
-    const mlVerses = mlCh?.verses ?? [];
-    const enVersesMap = new Map((enCh?.verses ?? []).map((v) => [Number(v.verse), v.text]));
-
-    const maxVerse = Math.max(
-      mlVerses.length,
-      ...(enCh?.verses?.map((v) => Number(v.verse)) ?? [0])
-    );
-
+    const rawVerses = ch.verses ?? [];
     const verses = [];
-    for (let v = 1; v <= maxVerse; v++) {
-      const mlText = (mlVerses[v - 1] ?? '').trim();
-      const enText = (enVersesMap.get(v) ?? '').trim();
-      if (!mlText && !enText) continue;
-      verses.push({ v, ml: mlText, en: enText });
-      totalVerses++;
+    for (let i = 0; i < rawVerses.length; i++) {
+      const text = (rawVerses[i] ?? '').trim();
+      if (!text) continue;
+      verses.push({ v: i + 1, text });
     }
+    if (verses.length === 0) continue; // skip empty chapters like Esther 22
 
-    const titles = (mlCh?.titles ?? [])
+    const titles = (ch.titles ?? [])
       .filter((t) => t && t.text && !/^അദ്ധ്യായം\s+\d+$/i.test(t.text.trim()))
       .map((t) => ({ after: Number(t.after ?? -1), text: t.text.trim() }));
 
-    chapters.push({ chapter: chNum, titles, verses });
+    mlChapters.push({ chapter: chNum, titles, verses });
+    totalVerses += verses.length;
+  }
+
+  const enChapters = [];
+  for (const ch of enBook.chapters) {
+    const chNum = Number(ch.chapter);
+    const verses = (ch.verses ?? [])
+      .map((v) => ({ v: Number(v.verse), text: (v.text ?? '').trim() }))
+      .filter((v) => v.text.length > 0);
+    if (verses.length === 0) continue;
+    enChapters.push({ chapter: chNum, titles: [], verses });
   }
 
   manifest.push({
@@ -170,7 +162,9 @@ for (const meta of BOOK_META) {
     enName: meta.enName,
     enAbbr: meta.enAbbr,
     mlAbbr: meta.mlAbbr,
-    chapters: chapters.length,
+    chapters: mlChapters.length,
+    chaptersMl: mlChapters.length,
+    chaptersEn: enChapters.length,
     hasIntro: Boolean(intro),
   });
 
@@ -181,7 +175,8 @@ for (const meta of BOOK_META) {
       mlName,
       enName: meta.enName,
       intro,
-      chapters,
+      mlChapters,
+      enChapters,
     })
   );
 }

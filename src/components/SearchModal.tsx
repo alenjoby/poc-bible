@@ -15,12 +15,13 @@ interface SearchResult {
 
 interface SearchModalProps {
   books: BookMeta[];
+  mode: 'ml' | 'en';
   getBook: (id: number) => Promise<BookData>;
   onJump: (bookId: number, chapter: number, verse?: number) => void;
   onClose: () => void;
 }
 
-export function SearchModal({ books, getBook, onJump, onClose }: SearchModalProps) {
+export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [manglishEnabled, setManglishEnabled] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -64,14 +65,16 @@ export function SearchModal({ books, getBook, onJump, onClose }: SearchModalProp
           const book = await getBook(meta.id);
           if (ctrl.signal.aborted) return;
 
-          for (const ch of book.chapters) {
+          const searchChapters = mode === 'ml' ? book.mlChapters : book.enChapters;
+          for (const ch of searchChapters) {
             for (const v of ch.verses) {
               let hit =
-                v.en.toLowerCase().includes(qLower) ||
-                v.ml.includes(q);
+                mode === 'en'
+                  ? v.text.toLowerCase().includes(qLower)
+                  : v.text.includes(q);
 
-              if (!hit && manglishEnabled && isAscii && qPhonetic.length >= 3) {
-                const manglishText = normalizePhonetic(malayalamToManglish(v.ml));
+              if (!hit && mode === 'ml' && manglishEnabled && isAscii && qPhonetic.length >= 3) {
+                const manglishText = normalizePhonetic(malayalamToManglish(v.text));
                 if (manglishText.includes(qPhonetic)) hit = true;
               }
 
@@ -82,8 +85,8 @@ export function SearchModal({ books, getBook, onJump, onClose }: SearchModalProp
                   mlName: meta.mlName,
                   chapter: ch.chapter,
                   verse: v.v,
-                  ml: v.ml,
-                  en: v.en,
+                  ml: mode === 'ml' ? v.text : '',
+                  en: mode === 'en' ? v.text : '',
                 });
                 if (matches.length >= 60) break;
               }
@@ -227,12 +230,14 @@ export function SearchModal({ books, getBook, onJump, onClose }: SearchModalProp
               }}
             >
               <div className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-                {r.mlName} · {r.enName} {r.chapter}:{r.verse}
+                {mode === 'ml' ? r.mlName : r.enName} {r.chapter}:{r.verse}
               </div>
-              <p className="font-ml-noto text-sm leading-relaxed">{r.ml}</p>
-              <p className="font-en-serif text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {r.en}
-              </p>
+              {r.ml && <p className="font-ml-noto text-sm leading-relaxed">{r.ml}</p>}
+              {r.en && (
+                <p className="font-en-serif text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {r.en}
+                </p>
+              )}
             </button>
           ))}
         </div>

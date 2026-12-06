@@ -207,8 +207,8 @@ export function AudioPlayerBar({
     for (let i = startIdx; i < verses.length; i++) {
       if (stopFlagRef.current) return;
       const v = verses[i];
-      const text = mode === 'ml' ? v.ml : v.en;
-      const nextText = verses[i + 1] ? (mode === 'ml' ? verses[i + 1].ml : verses[i + 1].en) : undefined;
+      const text = v.text;
+      const nextText = verses[i + 1]?.text;
       onActiveVerseChange(v.v);
       await playClip(text, voice, nextText);
     }
@@ -308,8 +308,7 @@ export function AudioPlayerBar({
       const slice = verses.slice(i, i + 3);
       await Promise.all(
         slice.map((v) => {
-          const text = mode === 'ml' ? v.ml : v.en;
-          return fetch(buildTtsUrl(text, currentVoiceId, rate), { headers })
+          return fetch(buildTtsUrl(v.text, currentVoiceId, rate), { headers })
             .catch(() => {})
             .finally(() => {
               done++;
