@@ -266,9 +266,13 @@ export function App() {
       .catch(() => {});
   }, [books, getBook]);
 
+  const lastScrolledChapterRef = useRef<string>('');
+
   useEffect(() => {
     if (loadingBook || !currentChapter || currentChapter.chapter !== chapterNum) return;
+    const chapterKey = `${bookId}:${chapterNum}`;
     if (targetVerse) {
+      lastScrolledChapterRef.current = chapterKey;
       const id = window.setTimeout(() => {
         const el = document.getElementById(`verse-${targetVerse}`);
         if (el) {
@@ -278,7 +282,8 @@ export function App() {
         }
       }, 100);
       return () => window.clearTimeout(id);
-    } else {
+    } else if (lastScrolledChapterRef.current !== chapterKey) {
+      lastScrolledChapterRef.current = chapterKey;
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
   }, [loadingBook, targetVerse, bookId, chapterNum, currentChapter]);
