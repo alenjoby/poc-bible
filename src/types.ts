@@ -67,8 +67,23 @@ export interface ReaderSettings {
 
 export interface DailyReminderSettings {
   enabled: boolean;
-  time: string; // "HH:MM" 24h format
+  time: string; // "HH:MM" 24h morning reminder
+  eveningNudgeEnabled?: boolean;
+  eveningTime?: string; // "HH:MM" 24h evening finish nudge
+  planRemindersEnabled?: boolean;
+  dailyVerseEnabled?: boolean;
   lastNotifiedDate: string;
+  lastEveningNudgeDate?: string;
+  lastReadActivityDate?: string;
+}
+
+export interface BookJourney {
+  bookId: number;
+  startedAt: string; // YYYY-MM-DD local date
+  currentChapter: number;
+  chaptersRead: number[];
+  completed: boolean;
+  updatedAt: number;
 }
 
 export interface PlanProgressState {

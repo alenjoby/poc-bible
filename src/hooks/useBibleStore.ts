@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AudioResumeState,
   BookData,
+  BookJourney,
   BookMeta,
   BookmarkItem,
   DailyReminderSettings,
@@ -28,7 +29,15 @@ const STORAGE_KEYS = {
   reminder: 'poc_bible_reminder_v1',
   masteredMemory: 'poc_bible_mastered_memory_v1',
   planProgress: 'poc_bible_plan_state_v1',
+  bookJourney: 'poc_bible_book_journey_v1',
 };
+
+function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 const DEFAULT_SETTINGS: ReaderSettings = {
   theme: 'paper',
@@ -45,7 +54,13 @@ const DEFAULT_SETTINGS: ReaderSettings = {
 const DEFAULT_REMINDER: DailyReminderSettings = {
   enabled: false,
   time: '07:00',
+  eveningNudgeEnabled: true,
+  eveningTime: '20:30',
+  planRemindersEnabled: true,
+  dailyVerseEnabled: true,
   lastNotifiedDate: '',
+  lastEveningNudgeDate: '',
+  lastReadActivityDate: '',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -94,14 +109,18 @@ export function useBibleStore() {
   const [streak, setStreak] = useState<{ count: number; lastDate: string }>(() =>
     loadJson(STORAGE_KEYS.streak, { count: 1, lastDate: new Date().toISOString().slice(0, 10) })
   );
-  const [reminder, setReminder] = useState<DailyReminderSettings>(() =>
-    loadJson(STORAGE_KEYS.reminder, DEFAULT_REMINDER)
-  );
+  const [reminder, setReminder] = useState<DailyReminderSettings>(() => {
+    const loaded = loadJson(STORAGE_KEYS.reminder, DEFAULT_REMINDER);
+    return { ...DEFAULT_REMINDER, ...loaded };
+  });
   const [masteredMemoryIds, setMasteredMemoryIds] = useState<string[]>(() =>
     loadJson(STORAGE_KEYS.masteredMemory, [])
   );
   const [planProgress, setPlanProgress] = useState<PlanProgressState>(() =>
     loadJson(STORAGE_KEYS.planProgress, { activePlanId: null, completedChapters: {} })
+  );
+  const [bookJourney, setBookJourney] = useState<BookJourney | null>(() =>
+    loadJson(STORAGE_KEYS.bookJourney, null)
   );
   const [offlineStatus, setOfflineStatus] = useState<{
     done: number;
@@ -167,6 +186,14 @@ export function useBibleStore() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.planProgress, JSON.stringify(planProgress));
   }, [planProgress]);
+
+  useEffect(() => {
+    if (bookJourney) {
+      localStorage.setItem(STORAGE_KEYS.bookJourney, JSON.stringify(bookJourney));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.bookJourney);
+    }
+  }, [bookJourney]);
 
   // Update daily reading streak
   useEffect(() => {
@@ -238,13 +265,52 @@ export function useBibleStore() {
     return () => window.clearTimeout(timer);
   }, [books.length, downloadAllForOffline]);
 
-  const recordPosition = useCallback((bookId: number, chapter: number) => {
-    setLastPos({ bookId, chapter });
-    setHistory((prev) => {
-      const filtered = prev.filter((h) => !(h.bookId === bookId && h.chapter === chapter));
-      return [{ bookId, chapter, timestamp: Date.now() }, ...filtered].slice(0, 20);
-    });
-  }, []);
+  const recordPosition = useCallback(
+    (bookId: number, chapter: number) => {
+      const today = getLocalDateKey();
+      setLastPos({ bookId, chapter });
+      setReminder((prev) =>
+        prev.lastReadActivityDate === today ? prev : { ...prev, lastReadActivityDate: today }
+      );
+      setHistory((prev) => {
+        const filtered = prev.filter((h) => !(h.bookId === bookId && h.chapter === chapter));
+        return [{ bookId, chapter, timestamp: Date.now() }, ...filtered].slice(0, 20);
+      });
+
+      const meta = books.find((b) => b.id === bookId);
+      const totalCh = meta ? (settings.mode === 'ml' ? meta.chaptersMl : meta.chaptersEn) : 1;
+
+      setBookJourney((prev) => {
+        // Update progress if this book matches active BookJourney
+        if (prev && prev.bookId === bookId) {
+          const readSet = new Set(prev.chaptersRead);
+          readSet.add(chapter);
+          const chaptersRead = Array.from(readSet).sort((a, b) => a - b);
+          return {
+            ...prev,
+            currentChapter: chapter,
+            chaptersRead,
+            completed: chaptersRead.length >= totalCh,
+            updatedAt: Date.now(),
+          };
+        }
+        // If no BookJourney exists yet and user is actively reading 2+ sequential chapters of a multi-chapter book
+        if (!prev && !planProgress.activePlanId && totalCh > 1 && lastPos.bookId === bookId && lastPos.chapter !== chapter) {
+          const chaptersRead = Array.from(new Set([lastPos.chapter, chapter])).sort((a, b) => a - b);
+          return {
+            bookId,
+            startedAt: today,
+            currentChapter: chapter,
+            chaptersRead,
+            completed: chaptersRead.length >= totalCh,
+            updatedAt: Date.now(),
+          };
+        }
+        return prev;
+      });
+    },
+    [books, settings.mode, planProgress.activePlanId, lastPos.bookId, lastPos.chapter]
+  );
 
   const recordAudioResume = useCallback(
     (bookId: number, chapter: number, verse: number, mode: ReadingMode) => {
@@ -325,6 +391,12 @@ export function useBibleStore() {
   const markPlanChapter = useCallback(
     (planId: string, day: number, bookId: number, chapter: number, done = true) => {
       const k = `${planId}:${day}:${bookId}:${chapter}`;
+      if (done) {
+        const today = getLocalDateKey();
+        setReminder((prev) =>
+          prev.lastReadActivityDate === today ? prev : { ...prev, lastReadActivityDate: today }
+        );
+      }
       setPlanProgress((prev) => {
         const next = { ...prev.completedChapters };
         if (done) next[k] = true;
@@ -335,6 +407,28 @@ export function useBibleStore() {
     []
   );
 
+  const startBookJourney = useCallback(
+    (bookId: number, startChapter = 1) => {
+      const today = getLocalDateKey();
+      const meta = books.find((b) => b.id === bookId);
+      const totalCh = meta ? (settings.mode === 'ml' ? meta.chaptersMl : meta.chaptersEn) : 1;
+      const chaptersRead = startChapter > 0 ? [startChapter] : [];
+      setBookJourney({
+        bookId,
+        startedAt: today,
+        currentChapter: startChapter,
+        chaptersRead,
+        completed: chaptersRead.length >= totalCh,
+        updatedAt: Date.now(),
+      });
+    },
+    [books, settings.mode]
+  );
+
+  const clearBookJourney = useCallback(() => {
+    setBookJourney(null);
+  }, []);
+
   const exportStudyData = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -344,6 +438,7 @@ export function useBibleStore() {
       bookmarks,
       masteredMemoryIds,
       planProgress,
+      bookJourney,
       settings,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -385,6 +480,9 @@ export function useBibleStore() {
           completedChapters: { ...prev.completedChapters, ...(data.planProgress.completedChapters ?? {}) },
         }));
       }
+      if (data.bookJourney && typeof data.bookJourney === 'object') {
+        setBookJourney(data.bookJourney as BookJourney);
+      }
       return true;
     } catch {
       return false;
@@ -420,6 +518,9 @@ export function useBibleStore() {
     planProgress,
     setActivePlan,
     markPlanChapter,
+    bookJourney,
+    startBookJourney,
+    clearBookJourney,
     offlineStatus,
     downloadAllForOffline,
     exportStudyData,

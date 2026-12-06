@@ -48,6 +48,14 @@ import { getTodaysVerseRef } from './data/dailyVerses';
 import { READING_PLANS } from './data/readingPlans';
 import { useBibleStore } from './hooks/useBibleStore';
 import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, Verse } from './types';
+import {
+  buildSmartNotificationPayload,
+  deliverNotification,
+  getLocalDateKey,
+  parseTimeMinutes,
+  registerPeriodicReminderSync,
+  syncNotificationEngineToSW,
+} from './utils/notificationEngine';
 
 const HIGHLIGHT_OPTIONS: { id: HighlightColor; bg: string; label: string }[] = [
   { id: 'gold', bg: '#EAB308', label: 'Gold' },
@@ -129,6 +137,9 @@ export function App() {
     planProgress,
     setActivePlan,
     markPlanChapter,
+    bookJourney,
+    startBookJourney,
+    clearBookJourney,
   } = store;
 
   const initialParams = useMemo(() => {
@@ -138,12 +149,18 @@ export function App() {
     const v = Number(p.get('v'));
     const lang = p.get('lang');
     const action = p.get('action');
+    const plan = p.get('plan');
+    const day = Number(p.get('day')) || 1;
+    const listen = p.get('listen') === '1';
     return {
       bookId: b >= 1 && b <= 73 ? b : lastPos.bookId,
       chapter: c >= 1 ? c : lastPos.chapter,
       verse: v >= 1 ? v : null,
       lang: lang === 'ml' || lang === 'en' ? (lang as ReadingMode) : null,
       action,
+      plan,
+      day,
+      listen,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -185,7 +202,9 @@ export function App() {
   const [cardVerse, setCardVerse] = useState<Verse | null>(null);
   const [prayerMode, setPrayerMode] = useState(false);
   const [chapterDir, setChapterDir] = useState<'next' | 'prev'>('next');
-  const [activePlanSession, setActivePlanSession] = useState<{ planId: string; day: number } | null>(null);
+  const [activePlanSession, setActivePlanSession] = useState<{ planId: string; day: number } | null>(
+    initialParams.plan ? { planId: initialParams.plan, day: initialParams.day } : null
+  );
 
   // Reading Ergonomics: Auto-Scroll + Keep Screen On (Wake Lock)
   const [autoScrollLevel, setAutoScrollLevel] = useState<0 | 1 | 2 | 3>(0);
@@ -394,56 +413,118 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [wakeLockActive, requestScreenWakeLock]);
 
-  // Send Today's Word Notification (via SW when available, fallback to Notification API)
+  // Smart Notification Engine Payloads (Morning Plan/Book/Daily + Evening Finish Nudge)
+  const morningNotificationPreview = useMemo(
+    () =>
+      buildSmartNotificationPayload({
+        intent: 'morning',
+        mode: settings.mode,
+        books,
+        planProgress,
+        bookJourney,
+        dailyVerse,
+        streakCount: streak.count,
+        reminder,
+      }),
+    [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
+  );
+
+  const eveningNotificationPreview = useMemo(
+    () =>
+      buildSmartNotificationPayload({
+        intent: 'evening',
+        mode: settings.mode,
+        books,
+        planProgress,
+        bookJourney,
+        dailyVerse,
+        streakCount: streak.count,
+        reminder,
+      }),
+    [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
+  );
+
+  const sendJourneyNotification = useCallback(async (): Promise<boolean> => {
+    if (!morningNotificationPreview) return false;
+    return deliverNotification(morningNotificationPreview);
+  }, [morningNotificationPreview]);
+
   const sendDailyNotification = useCallback(async (): Promise<boolean> => {
-    if (!('Notification' in window) || Notification.permission !== 'granted' || !dailyVerse) {
-      return false;
-    }
-    const title = isMl
-      ? `ഇന്നത്തെ വചനം · ${dailyVerse.bookMl} ${dailyVerse.chapter}:${dailyVerse.verse}`
-      : `Today's Word · ${dailyVerse.bookEn} ${dailyVerse.chapter}:${dailyVerse.verse}`;
-    const body = isMl ? dailyVerse.ml : dailyVerse.en;
-    const url = `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${settings.mode}`;
+    const payload = buildSmartNotificationPayload({
+      intent: 'daily',
+      mode: settings.mode,
+      books,
+      planProgress,
+      bookJourney,
+      dailyVerse,
+      streakCount: streak.count,
+      reminder,
+    });
+    if (!payload) return false;
+    return deliverNotification(payload);
+  }, [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]);
 
-    try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg && 'showNotification' in reg) {
-        await reg.showNotification(title, {
-          body,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
-          tag: 'poc-bible-daily-word',
-          data: { url },
-        });
-        return true;
-      }
-      new Notification(title, { body, icon: '/icon-192.png' });
-      return true;
-    } catch {
-      return false;
-    }
-  }, [dailyVerse, isMl, settings.mode]);
-
-  // Check daily reminder schedule while app is open
+  // Sync compiled Notification Engine state to Service Worker Cache (for background periodic sync)
   useEffect(() => {
-    if (!reminder.enabled || !dailyVerse) return;
-    const checkReminder = () => {
+    void syncNotificationEngineToSW({
+      enabled: reminder.enabled,
+      time: reminder.time,
+      eveningNudgeEnabled: reminder.eveningNudgeEnabled !== false,
+      eveningTime: reminder.eveningTime || '20:30',
+      lastNotifiedDate: reminder.lastNotifiedDate,
+      lastEveningNudgeDate: reminder.lastEveningNudgeDate || '',
+      lastReadActivityDate: reminder.lastReadActivityDate || '',
+      morningPayload: morningNotificationPreview,
+      eveningPayload: eveningNotificationPreview,
+    });
+    if (reminder.enabled) {
+      void registerPeriodicReminderSync();
+    }
+  }, [reminder, morningNotificationPreview, eveningNotificationPreview]);
+
+  // Foreground + App-Resume Notification Scheduler (Morning Plan/Book/Word + Evening Finish Nudge)
+  useEffect(() => {
+    if (!reminder.enabled) return;
+    const checkSchedule = () => {
       const now = new Date();
-      const today = now.toISOString().slice(0, 10);
-      if (reminder.lastNotifiedDate === today) return;
-      const [hh, mm] = reminder.time.split(':').map(Number);
+      const today = getLocalDateKey(now);
       const currentMins = now.getHours() * 60 + now.getMinutes();
-      const targetMins = (hh || 7) * 60 + (mm || 0);
-      if (currentMins >= targetMins) {
-        void sendDailyNotification().then((ok) => {
+
+      // 1. Morning Active Plan / Book Journey / Daily Word alert
+      const morningTargetMins = parseTimeMinutes(reminder.time, 7, 0);
+      if (reminder.lastNotifiedDate !== today && currentMins >= morningTargetMins && morningNotificationPreview) {
+        void deliverNotification(morningNotificationPreview).then((ok) => {
           if (ok) setReminder((r) => ({ ...r, lastNotifiedDate: today }));
+        });
+        return;
+      }
+
+      // 2. Evening Finish Nudge (only fires if user hasn't read today)
+      const eveningTargetMins = parseTimeMinutes(reminder.eveningTime, 20, 30);
+      if (
+        reminder.eveningNudgeEnabled !== false &&
+        reminder.lastEveningNudgeDate !== today &&
+        reminder.lastReadActivityDate !== today &&
+        currentMins >= eveningTargetMins &&
+        eveningNotificationPreview
+      ) {
+        void deliverNotification(eveningNotificationPreview).then((ok) => {
+          if (ok) setReminder((r) => ({ ...r, lastEveningNudgeDate: today }));
         });
       }
     };
-    checkReminder();
-    const id = window.setInterval(checkReminder, 60_000);
-    return () => window.clearInterval(id);
-  }, [reminder, dailyVerse, sendDailyNotification, setReminder]);
+
+    checkSchedule();
+    const id = window.setInterval(checkSchedule, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkSchedule();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [reminder, morningNotificationPreview, eveningNotificationPreview, setReminder]);
 
   const navigateTo = useCallback(
     (bId: number, ch: number, verse?: number, clearReturn = true) => {
@@ -540,9 +621,16 @@ export function App() {
     setAutoPlaySignal((s) => s + 1);
   }, [audioResume, navigateTo, setSettings]);
 
-  // Handle PWA Home Screen shortcut actions (?action=daily|resume|prayers)
+  // Handle PWA Home Screen shortcut actions & notification deep links (?action=..., ?listen=1, or SW message)
   const shortcutHandledRef = useRef(false);
   useEffect(() => {
+    if (!shortcutHandledRef.current && initialParams.listen) {
+      shortcutHandledRef.current = true;
+      setShowAudio(true);
+      setAudioActiveVerse(null);
+      setAutoPlaySignal((s) => s + 1);
+      return;
+    }
     if (shortcutHandledRef.current || !initialParams.action) return;
     if (initialParams.action === 'prayers') {
       shortcutHandledRef.current = true;
@@ -554,7 +642,41 @@ export function App() {
       shortcutHandledRef.current = true;
       handleResumeAudio();
     }
-  }, [initialParams.action, dailyVerse, audioResume, navigateTo, handleResumeAudio]);
+  }, [initialParams.action, initialParams.listen, dailyVerse, audioResume, navigateTo, handleResumeAudio]);
+
+  // Instant navigation when user taps a Notification while the app is open
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'POC_OPEN_TARGET' || typeof event.data.url !== 'string') return;
+      const parsed = new URL(event.data.url, window.location.origin);
+      const b = Number(parsed.searchParams.get('book'));
+      const c = Number(parsed.searchParams.get('ch'));
+      const v = Number(parsed.searchParams.get('v'));
+      const lang = parsed.searchParams.get('lang');
+      const plan = parsed.searchParams.get('plan');
+      const day = Number(parsed.searchParams.get('day')) || 1;
+      const listen = parsed.searchParams.get('listen') === '1';
+
+      if (lang === 'ml' || lang === 'en') {
+        setSettings((s) => ({ ...s, mode: lang }));
+      }
+      if (plan) {
+        setActivePlan(plan);
+        setActivePlanSession({ planId: plan, day });
+      }
+      if (b >= 1 && b <= 73 && c >= 1) {
+        navigateTo(b, c, v >= 1 ? v : undefined);
+      }
+      if (listen) {
+        setShowAudio(true);
+        setAudioActiveVerse(null);
+        setAutoPlaySignal((s) => s + 1);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [navigateTo, setActivePlan, setSettings]);
 
   // Global keyboard shortcuts (Escape stops auto-scroll / closes modals; Arrows switch chapters)
   useEffect(() => {
@@ -1672,8 +1794,13 @@ export function App() {
         <PlansModal
           books={books}
           mode={settings.mode}
+          currentBookId={bookId}
+          currentChapter={chapterNum}
           getBook={getBook}
           planProgress={planProgress}
+          bookJourney={bookJourney}
+          onStartBookJourney={startBookJourney}
+          onJumpToChapter={(bId, ch) => navigateTo(bId, ch)}
           onSetActivePlan={setActivePlan}
           onTogglePlanChapter={markPlanChapter}
           onOpenPlanChapter={(planId, day, bId, ch, autoListen) => {
@@ -1696,8 +1823,19 @@ export function App() {
       {showReminder && (
         <ReminderModal
           reminder={reminder}
+          mode={settings.mode}
+          books={books}
+          currentBookId={bookId}
+          currentChapter={chapterNum}
+          planProgress={planProgress}
+          bookJourney={bookJourney}
+          morningPreview={morningNotificationPreview}
+          eveningPreview={eveningNotificationPreview}
           onChange={setReminder}
-          onSendNow={sendDailyNotification}
+          onStartBookJourney={startBookJourney}
+          onClearBookJourney={clearBookJourney}
+          onSendJourneyNow={sendJourneyNotification}
+          onSendDailyNow={sendDailyNotification}
           onClose={() => setShowReminder(false)}
         />
       )}

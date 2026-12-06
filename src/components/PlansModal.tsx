@@ -1,13 +1,19 @@
-import { ArrowRight, BookMarked, Brain, Check, Eye, Headphones, Play, RotateCw, X } from 'lucide-react';
+import { ArrowRight, BellRing, BookMarked, Brain, Check, Eye, Headphones, Play, RotateCw, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { MEMORY_VERSES, READING_PLANS } from '../data/readingPlans';
-import type { BookData, BookMeta, PlanProgressState, ReadingMode } from '../types';
+import type { BookData, BookJourney, BookMeta, PlanProgressState, ReadingMode } from '../types';
+import { getBookJourneyNextStep } from '../utils/notificationEngine';
 
 interface PlansModalProps {
   books: BookMeta[];
   mode: ReadingMode;
+  currentBookId: number;
+  currentChapter: number;
   getBook: (id: number) => Promise<BookData>;
   planProgress: PlanProgressState;
+  bookJourney: BookJourney | null;
+  onStartBookJourney: (bookId: number, chapter: number) => void;
+  onJumpToChapter: (bookId: number, chapter: number) => void;
   onSetActivePlan: (planId: string | null) => void;
   onTogglePlanChapter: (planId: string, day: number, bookId: number, chapter: number, done: boolean) => void;
   onOpenPlanChapter: (planId: string, day: number, bookId: number, chapter: number, autoListen?: boolean) => void;
@@ -19,8 +25,13 @@ interface PlansModalProps {
 export function PlansModal({
   books,
   mode,
+  currentBookId,
+  currentChapter,
   getBook,
   planProgress,
+  bookJourney,
+  onStartBookJourney,
+  onJumpToChapter,
   onSetActivePlan,
   onTogglePlanChapter,
   onOpenPlanChapter,
@@ -68,6 +79,14 @@ export function PlansModal({
   }, [books, planProgress.completedChapters]);
 
   const activeBuilt = builtPlans.find((b) => b.plan.id === planProgress.activePlanId) ?? null;
+  const activeBookStep = useMemo(
+    () => getBookJourneyNextStep(bookJourney, books, mode),
+    [bookJourney, books, mode]
+  );
+  const currentMeta = useMemo(
+    () => books.find((b) => b.id === currentBookId) ?? null,
+    [books, currentBookId]
+  );
 
   useEffect(() => {
     if (tab !== 'memory' || !currentCard) return;
@@ -220,6 +239,60 @@ export function PlansModal({
                       {isMl ? 'ഇന്നത്തെ ഭാഗം കേൾക്കുക' : 'Listen to Today'}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Active Book Journey (Read Until Finished) */}
+              {(activeBookStep || currentMeta) && (
+                <div
+                  className="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: activeBookStep ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                      <BellRing className="w-3 h-3" />
+                      {activeBookStep
+                        ? isMl
+                          ? 'പുസ്തക യാത്ര · ദിവസേനയുള്ള ഓർമ്മപ്പെടുത്തൽ'
+                          : 'Active Book Journey · Daily Reminder'
+                        : isMl
+                          ? 'ഇപ്പോഴത്തെ പുസ്തകം പിന്തുടരുക'
+                          : 'Track Current Book Until Finished'}
+                    </div>
+                    {activeBookStep ? (
+                      <div className="text-xs font-medium mt-0.5">
+                        {isMl ? activeBookStep.book.mlName : activeBookStep.book.enName} · {activeBookStep.doneCount}/{activeBookStep.totalChapters} ch ({activeBookStep.leftCount} left)
+                      </div>
+                    ) : currentMeta ? (
+                      <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                        {isMl ? currentMeta.mlName : currentMeta.enName} ({isMl ? currentMeta.chaptersMl : currentMeta.chaptersEn} chapters)
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {activeBookStep ? (
+                    <button
+                      onClick={() => {
+                        onJumpToChapter(activeBookStep.book.id, activeBookStep.nextChapter);
+                        onClose();
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-white text-xs font-semibold shrink-0"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      {isMl ? `അധ്യായം ${activeBookStep.nextChapter}` : `Continue Ch ${activeBookStep.nextChapter}`}
+                    </button>
+                  ) : currentMeta ? (
+                    <button
+                      onClick={() => onStartBookJourney(currentMeta.id, currentChapter)}
+                      className="px-3 py-1.5 rounded-xl border text-xs font-semibold shrink-0"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                    >
+                      {isMl ? 'യാത്ര ആരംഭിക്കുക' : 'Start Book Journey'}
+                    </button>
+                  ) : null}
                 </div>
               )}
 
