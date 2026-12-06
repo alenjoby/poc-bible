@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { bibleBrainMiddleware } from './server/bibleBrainMiddleware.mjs';
 import { edgeTtsMiddleware } from './server/edgeTtsMiddleware.mjs';
 
 const DIST_DIR = path.resolve('dist');
@@ -20,14 +21,16 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   edgeTtsMiddleware(req, res, () => {
-    const reqPath = (req.url || '/').split('?')[0];
-    let filePath = path.join(DIST_DIR, reqPath === '/' ? 'index.html' : reqPath);
-    if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      filePath = path.join(DIST_DIR, 'index.html');
-    }
-    const ext = path.extname(filePath);
-    res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-    fs.createReadStream(filePath).pipe(res);
+    bibleBrainMiddleware(req, res, () => {
+      const reqPath = (req.url || '/').split('?')[0];
+      let filePath = path.join(DIST_DIR, reqPath === '/' ? 'index.html' : reqPath);
+      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(DIST_DIR, 'index.html');
+      }
+      const ext = path.extname(filePath);
+      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+      fs.createReadStream(filePath).pipe(res);
+    });
   });
 });
 

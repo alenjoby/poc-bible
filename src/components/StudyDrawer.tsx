@@ -1,45 +1,84 @@
-import { Bookmark, Check, DownloadCloud, FileDown, StickyNote, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
-import type { BookMeta, BookmarkItem, NoteItem } from '../types';
+import { Bookmark, Check, DownloadCloud, FileDown, Highlighter, StickyNote, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { BookMeta, BookmarkItem, HighlightColor, NoteItem, PhraseHighlight } from '../types';
 
 interface StudyDrawerProps {
   books: BookMeta[];
   bookmarks: BookmarkItem[];
   notes: Record<string, NoteItem>;
-  highlightCount: number;
+  highlights: Record<string, HighlightColor>;
+  phraseHighlights: PhraseHighlight[];
   streakCount: number;
+  offlineStatus: { done: number; total: number; complete: boolean };
   onJump: (bookId: number, chapter: number, verse?: number) => void;
   onRemoveBookmark: (b: BookmarkItem) => void;
   onDeleteNote: (note: NoteItem) => void;
+  onRemoveHighlight: (key: string) => void;
+  onRemovePhraseHighlight: (id: string) => void;
   onDownloadOffline: (onProgress: (done: number, total: number) => void) => Promise<void>;
   onExportBackup: () => void;
   onClose: () => void;
 }
 
+const COLOR_DOTS: Record<HighlightColor, string> = {
+  gold: '#EAB308',
+  sage: '#22C55E',
+  rose: '#F43F5E',
+  sky: '#38BDF8',
+};
+
 export function StudyDrawer({
   books,
   bookmarks,
   notes,
-  highlightCount,
+  highlights,
+  phraseHighlights,
   streakCount,
+  offlineStatus,
   onJump,
   onRemoveBookmark,
   onDeleteNote,
+  onRemoveHighlight,
+  onRemovePhraseHighlight,
   onDownloadOffline,
   onExportBackup,
   onClose,
 }: StudyDrawerProps) {
-  const [tab, setTab] = useState<'bookmarks' | 'notes' | 'offline'>('bookmarks');
+  const [tab, setTab] = useState<'highlights' | 'bookmarks' | 'notes' | 'offline'>('highlights');
+  const [colorFilter, setColorFilter] = useState<'all' | HighlightColor>('all');
   const [dlProgress, setDlProgress] = useState<{ done: number; total: number } | null>(null);
-  const [dlComplete, setDlComplete] = useState(false);
 
   const notesList = Object.values(notes).sort((a, b) => b.updatedAt - a.updatedAt);
 
+  const verseHighlightsList = useMemo(() => {
+    return Object.entries(highlights).map(([key, color]) => {
+      const [bId, ch, v] = key.split(':').map(Number);
+      const book = books.find((b) => b.id === bId);
+      return { key, bookId: bId, chapter: ch, verse: v, color, book };
+    });
+  }, [highlights, books]);
+
+  const filteredPhrases = useMemo(
+    () =>
+      colorFilter === 'all'
+        ? phraseHighlights
+        : phraseHighlights.filter((p) => p.color === colorFilter),
+    [phraseHighlights, colorFilter]
+  );
+
+  const filteredVerseHighlights = useMemo(
+    () =>
+      colorFilter === 'all'
+        ? verseHighlightsList
+        : verseHighlightsList.filter((h) => h.color === colorFilter),
+    [verseHighlightsList, colorFilter]
+  );
+
+  const totalHighlightsCount = phraseHighlights.length + verseHighlightsList.length;
+
   const startOfflineDownload = async () => {
-    setDlComplete(false);
     setDlProgress({ done: 0, total: books.length || 73 });
     await onDownloadOffline((done, total) => setDlProgress({ done, total }));
-    setDlComplete(true);
   };
 
   return (
@@ -56,7 +95,7 @@ export function StudyDrawer({
           <div>
             <h2 className="font-semibold text-base">My Study & Offline</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              {streakCount} day streak · {highlightCount} highlights · {bookmarks.length} bookmarks
+              {streakCount} day streak · {totalHighlightsCount} highlights · {bookmarks.length} bookmarks
             </p>
           </div>
           <button onClick={onClose} className="p-2 rounded-full hover:opacity-80">
@@ -64,18 +103,19 @@ export function StudyDrawer({
           </button>
         </div>
 
-        <div className="flex gap-1.5 px-5 py-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="flex gap-1.5 px-4 py-3 border-b overflow-x-auto" style={{ borderColor: 'var(--border-subtle)' }}>
           {(
             [
-              { id: 'bookmarks', label: `Bookmarks (${bookmarks.length})` },
+              { id: 'highlights', label: `Highlights (${totalHighlightsCount})` },
+              { id: 'bookmarks', label: `Saved (${bookmarks.length})` },
               { id: 'notes', label: `Notes (${notesList.length})` },
-              { id: 'offline', label: 'Offline & Backup' },
+              { id: 'offline', label: offlineStatus.complete ? 'Offline ✓' : 'Offline' },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className="px-3 py-1.5 rounded-full text-xs font-medium transition"
+              className="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition"
               style={{
                 backgroundColor: tab === t.id ? 'var(--accent)' : 'var(--bg-surface)',
                 color: tab === t.id ? '#FFFFFF' : 'var(--text-secondary)',
@@ -86,7 +126,126 @@ export function StudyDrawer({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-3">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+          {tab === 'highlights' && (
+            <>
+              <div className="flex items-center gap-1.5 pb-1">
+                <button
+                  onClick={() => setColorFilter('all')}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium border"
+                  style={{
+                    backgroundColor: colorFilter === 'all' ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                    borderColor: colorFilter === 'all' ? 'var(--accent)' : 'var(--border-subtle)',
+                    color: colorFilter === 'all' ? 'var(--accent)' : 'var(--text-secondary)',
+                  }}
+                >
+                  All
+                </button>
+                {(['gold', 'sage', 'rose', 'sky'] as HighlightColor[]).map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setColorFilter(c)}
+                    className="w-6 h-6 rounded-full border-2 transition"
+                    style={{
+                      backgroundColor: COLOR_DOTS[c],
+                      borderColor: colorFilter === c ? 'var(--text-primary)' : 'transparent',
+                    }}
+                    title={`Filter ${c}`}
+                  />
+                ))}
+              </div>
+
+              {filteredPhrases.length === 0 && filteredVerseHighlights.length === 0 ? (
+                <div className="text-center py-12 text-sm" style={{ color: 'var(--text-muted)' }}>
+                  <Highlighter className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                  Tap any verse or select specific words inside a verse to highlight them here.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredPhrases.map((p) => {
+                    const book = books.find((b) => b.id === p.bookId);
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-3.5 rounded-2xl border space-y-1.5"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-subtle)',
+                          borderLeftWidth: '4px',
+                          borderLeftColor: COLOR_DOTS[p.color],
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            onClick={() => {
+                              onJump(p.bookId, p.chapter, p.verse);
+                              onClose();
+                            }}
+                            className="text-xs font-semibold"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            {p.lang === 'ml' ? book?.mlName : book?.enName} {p.chapter}:{p.verse}
+                          </button>
+                          <button
+                            onClick={() => onRemovePhraseHighlight(p.id)}
+                            className="p-1 opacity-60 hover:opacity-100"
+                            title="Remove highlight"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => {
+                            onJump(p.bookId, p.chapter, p.verse);
+                            onClose();
+                          }}
+                          className="text-left w-full text-sm leading-relaxed"
+                        >
+                          "{p.phrase}"
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  {filteredVerseHighlights.map((h) => (
+                    <div
+                      key={h.key}
+                      className="flex items-center justify-between p-3.5 rounded-2xl border"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-subtle)',
+                        borderLeftWidth: '4px',
+                        borderLeftColor: COLOR_DOTS[h.color],
+                      }}
+                    >
+                      <button
+                        onClick={() => {
+                          onJump(h.bookId, h.chapter, h.verse);
+                          onClose();
+                        }}
+                        className="text-left flex-1 min-w-0 pr-2"
+                      >
+                        <div className="font-medium text-sm truncate">
+                          {h.book?.mlName} · {h.book?.enName} {h.chapter}:{h.verse}
+                        </div>
+                        <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          Full verse highlight
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => onRemoveHighlight(h.key)}
+                        className="p-1.5 opacity-60 hover:opacity-100"
+                        title="Remove highlight"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
           {tab === 'bookmarks' && (
             <>
               {bookmarks.length === 0 ? (
@@ -178,26 +337,28 @@ export function StudyDrawer({
                 <div className="flex items-start gap-3">
                   <DownloadCloud className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
                   <div>
-                    <h3 className="font-semibold text-sm">Download All 73 Books Offline</h3>
+                    <h3 className="font-semibold text-sm">Offline Bible Status</h3>
                     <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                      Pre-cache every Malayalam & English chapter on your device so it works anywhere with zero internet.
+                      {offlineStatus.complete
+                        ? 'All 73 Malayalam & English books are cached on your device for 100% offline reading.'
+                        : 'POC Bible automatically downloads all 73 books in the background after install.'}
                     </p>
                   </div>
                 </div>
 
-                {dlProgress && (
+                {(dlProgress || offlineStatus.done > 0) && (
                   <div className="space-y-1.5">
                     <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)' }}>
                       <div
                         className="h-full transition-all"
                         style={{
-                          width: `${Math.round((dlProgress.done / dlProgress.total) * 100)}%`,
+                          width: `${Math.round(((dlProgress?.done ?? offlineStatus.done) / (dlProgress?.total ?? offlineStatus.total)) * 100)}%`,
                           backgroundColor: 'var(--accent)',
                         }}
                       />
                     </div>
                     <div className="text-xs text-right" style={{ color: 'var(--text-muted)' }}>
-                      {dlProgress.done} / {dlProgress.total} books cached
+                      {dlProgress?.done ?? offlineStatus.done} / {dlProgress?.total ?? offlineStatus.total} books cached
                     </div>
                   </div>
                 )}
@@ -207,15 +368,15 @@ export function StudyDrawer({
                   className="w-full py-2.5 rounded-xl text-white text-sm font-medium flex items-center justify-center gap-2 transition hover:opacity-90"
                   style={{ backgroundColor: 'var(--accent)' }}
                 >
-                  {dlComplete ? (
+                  {offlineStatus.complete ? (
                     <>
                       <Check className="w-4 h-4" />
-                      All 73 Books Cached Offline
+                      All 73 Books Ready Offline
                     </>
                   ) : (
                     <>
                       <DownloadCloud className="w-4 h-4" />
-                      Download All Books
+                      Download All Now
                     </>
                   )}
                 </button>
@@ -227,7 +388,7 @@ export function StudyDrawer({
               >
                 <h3 className="font-semibold text-sm">Backup Highlights & Notes</h3>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Export all your personal highlights, notes, and bookmarks as a portable JSON file.
+                  Export all your personal phrase highlights, notes, and bookmarks as a portable JSON file.
                 </p>
                 <button
                   onClick={onExportBackup}

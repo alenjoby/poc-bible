@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 // @ts-expect-error ESM middleware without d.mts
+import { bibleBrainMiddleware } from './server/bibleBrainMiddleware.mjs'
+// @ts-expect-error ESM middleware without d.mts
 import { edgeTtsMiddleware } from './server/edgeTtsMiddleware.mjs'
 
 function edgeTtsPlugin(): Plugin {
@@ -10,9 +12,11 @@ function edgeTtsPlugin(): Plugin {
     name: 'edge-tts-api',
     configureServer(server) {
       server.middlewares.use(edgeTtsMiddleware)
+      server.middlewares.use(bibleBrainMiddleware)
     },
     configurePreviewServer(server) {
       server.middlewares.use(edgeTtsMiddleware)
+      server.middlewares.use(bibleBrainMiddleware)
     },
   }
 }

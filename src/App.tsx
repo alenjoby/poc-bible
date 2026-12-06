@@ -5,20 +5,25 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Copy,
   Headphones,
   HeartHandshake,
   Image as ImageIcon,
   Info,
+  Languages,
   Link2,
   Maximize2,
+  Play,
+  ScrollText,
   Search,
   Sparkles,
   StickyNote,
+  Sun,
   Type,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { BookPickerModal } from './components/BookPickerModal';
 import { InstallBanner } from './components/InstallBanner';
@@ -27,13 +32,14 @@ import { PrayerModeOverlay } from './components/PrayerModeOverlay';
 import { PrayersModal } from './components/PrayersModal';
 import { SearchModal } from './components/SearchModal';
 import { SettingsModal } from './components/SettingsModal';
+import { SituationsModal } from './components/SituationsModal';
 import { StudyDrawer } from './components/StudyDrawer';
 import { VerseCardModal } from './components/VerseCardModal';
 import { getCharacterArt } from './data/chapterArt';
 import { getCrossRefs } from './data/crossRefs';
 import { getTodaysVerseRef } from './data/dailyVerses';
 import { useBibleStore } from './hooks/useBibleStore';
-import type { BookData, HighlightColor, ReadingMode, Verse } from './types';
+import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, Verse } from './types';
 
 const HIGHLIGHT_OPTIONS: { id: HighlightColor; bg: string; label: string }[] = [
   { id: 'gold', bg: '#EAB308', label: 'Gold' },
@@ -41,6 +47,45 @@ const HIGHLIGHT_OPTIONS: { id: HighlightColor; bg: string; label: string }[] = [
   { id: 'rose', bg: '#F43F5E', label: 'Rose' },
   { id: 'sky', bg: '#38BDF8', label: 'Sky' },
 ];
+
+const AUTO_SCROLL_SPEEDS = [0, 1, 2, 3] as const;
+
+function renderVerseWithPhrases(text: string, phrases: PhraseHighlight[]) {
+  if (phrases.length === 0) return text;
+  let segments: { text: string; color?: HighlightColor }[] = [{ text }];
+  for (const ph of phrases) {
+    const next: { text: string; color?: HighlightColor }[] = [];
+    for (const seg of segments) {
+      if (seg.color || !ph.phrase) {
+        next.push(seg);
+        continue;
+      }
+      const idx = seg.text.indexOf(ph.phrase);
+      if (idx === -1) {
+        next.push(seg);
+      } else {
+        if (idx > 0) next.push({ text: seg.text.slice(0, idx) });
+        next.push({ text: ph.phrase, color: ph.color });
+        const rest = seg.text.slice(idx + ph.phrase.length);
+        if (rest) next.push({ text: rest });
+      }
+    }
+    segments = next;
+  }
+  return segments.map((s, i) =>
+    s.color ? (
+      <mark
+        key={i}
+        className="rounded px-0.5"
+        style={{ backgroundColor: `var(--hl-${s.color})`, color: 'inherit' }}
+      >
+        {s.text}
+      </mark>
+    ) : (
+      <Fragment key={i}>{s.text}</Fragment>
+    )
+  );
+}
 
 export function App() {
   const store = useBibleStore();
@@ -52,6 +97,9 @@ export function App() {
     setSettings,
     highlights,
     setHighlight,
+    phraseHighlights,
+    addPhraseHighlight,
+    removePhraseHighlight,
     notes,
     saveNote,
     bookmarks,
@@ -59,12 +107,14 @@ export function App() {
     history,
     lastPos,
     recordPosition,
+    audioResume,
+    recordAudioResume,
     streak,
+    offlineStatus,
     downloadAllForOffline,
     exportStudyData,
   } = store;
 
-  // Deep link support (?book=50&ch=3&v=16&lang=ml)
   const initialParams = useMemo(() => {
     const p = new URLSearchParams(window.location.search);
     const b = Number(p.get('book'));
@@ -87,6 +137,8 @@ export function App() {
   const [loadingBook, setLoadingBook] = useState(true);
 
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
+  const [selectedPhrase, setSelectedPhrase] = useState('');
+  const [comparedVerses, setComparedVerses] = useState<Set<number>>(new Set());
   const [showIntro, setShowIntro] = useState(false);
   const [showArt, setShowArt] = useState(true);
   const [editingNote, setEditingNote] = useState('');
@@ -100,12 +152,18 @@ export function App() {
   const [showStudy, setShowStudy] = useState(false);
   const [showPrayers, setShowPrayers] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [showSituations, setShowSituations] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
+  const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [audioActiveVerse, setAudioActiveVerse] = useState<number | null>(null);
   const [cardVerse, setCardVerse] = useState<Verse | null>(null);
   const [prayerMode, setPrayerMode] = useState(false);
 
-  // Apply deep link language param once
+  // Reading Ergonomics: Auto-Scroll + Keep Screen On (Wake Lock)
+  const [autoScrollLevel, setAutoScrollLevel] = useState<0 | 1 | 2 | 3>(0);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+
   useEffect(() => {
     if (initialParams.lang && initialParams.lang !== settings.mode) {
       setSettings((s) => ({ ...s, mode: initialParams.lang! }));
@@ -113,7 +171,6 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Daily Verse
   const [dailyVerse, setDailyVerse] = useState<{
     bookId: number;
     chapter: number;
@@ -129,7 +186,6 @@ export function App() {
     return localStorage.getItem('poc_bible_daily_dismissed_date') !== today;
   });
 
-  // Auto-hide header on scroll
   const [chromeVisible, setChromeVisible] = useState(true);
   const lastScrollY = useRef(0);
   const touchStartX = useRef<number | null>(null);
@@ -151,11 +207,12 @@ export function App() {
     [bookId, chapterNum, selectedVerse, audioActiveVerse]
   );
 
-  // Load current book
   useEffect(() => {
     let active = true;
     setLoadingBook(true);
     setSelectedVerse(null);
+    setSelectedPhrase('');
+    setComparedVerses(new Set());
     setShowIntro(false);
 
     getBook(bookId)
@@ -174,7 +231,6 @@ export function App() {
     };
   }, [bookId, chapterNum, getBook, recordPosition]);
 
-  // Load Today's Word once manifest is ready
   useEffect(() => {
     if (books.length === 0) return;
     const ref = getTodaysVerseRef();
@@ -199,7 +255,6 @@ export function App() {
       .catch(() => {});
   }, [books, getBook]);
 
-  // Scroll to target verse or top
   useEffect(() => {
     if (loadingBook || !currentChapter || currentChapter.chapter !== chapterNum) return;
     if (targetVerse) {
@@ -216,14 +271,12 @@ export function App() {
     }
   }, [loadingBook, targetVerse, bookId, chapterNum, currentChapter]);
 
-  // Auto-scroll to audio-spoken verse
   useEffect(() => {
     if (!audioActiveVerse) return;
     const el = document.getElementById(`verse-${audioActiveVerse}`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [audioActiveVerse]);
 
-  // Scroll listener for auto-hiding top bar
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
@@ -235,6 +288,46 @@ export function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Auto-Scroll Teleprompter loop
+  useEffect(() => {
+    if (autoScrollLevel === 0) return;
+    const pxPerStep = autoScrollLevel === 1 ? 0.5 : autoScrollLevel === 2 ? 1.1 : 2.0;
+    let rafId = 0;
+    let accum = 0;
+    const step = () => {
+      accum += pxPerStep;
+      if (accum >= 1) {
+        const delta = Math.floor(accum);
+        accum -= delta;
+        window.scrollBy(0, delta);
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [autoScrollLevel]);
+
+  // Wake Lock toggle
+  const toggleWakeLock = async () => {
+    if (wakeLockActive) {
+      await wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+      setWakeLockActive(false);
+      return;
+    }
+    try {
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      };
+      if (nav.wakeLock) {
+        wakeLockRef.current = await nav.wakeLock.request('screen');
+        setWakeLockActive(true);
+      }
+    } catch {
+      setWakeLockActive(false);
+    }
+  };
 
   const navigateTo = useCallback(
     (bId: number, ch: number, verse?: number) => {
@@ -283,9 +376,17 @@ export function App() {
     window.setTimeout(() => setCopiedToast(false), 1800);
   };
 
+  const handleResumeAudio = () => {
+    if (!audioResume) return;
+    setLanguageMode(audioResume.mode);
+    navigateTo(audioResume.bookId, audioResume.chapter, audioResume.verse);
+    setAudioActiveVerse(audioResume.verse);
+    setShowAudio(true);
+    setAutoPlaySignal((s) => s + 1);
+  };
+
   const mlFontClass = settings.mlFont === 'manjari' ? 'font-ml-manjari' : 'font-ml-noto';
 
-  // Group section headings by `after` verse index (only in Malayalam mode)
   const titlesByAfter = useMemo(() => {
     const map = new Map<number, string[]>();
     if (!currentChapter || !settings.showSectionTitles || !isMl) return map;
@@ -296,6 +397,8 @@ export function App() {
     }
     return map;
   }, [currentChapter, settings.showSectionTitles, isMl]);
+
+  const resumeBookMeta = audioResume ? books.find((b) => b.id === audioResume.bookId) : null;
 
   return (
     <div
@@ -313,7 +416,7 @@ export function App() {
         else if (dx < -95) goNextChapter();
       }}
     >
-      {/* Top Floating Header - Safe-area padded for iPhone notch / Dynamic Island */}
+      {/* Top Floating Header */}
       <header
         className={`sticky top-0 z-30 border-b backdrop-blur-md transition-transform duration-300 pt-[env(safe-area-inset-top)] ${
           chromeVisible ? 'translate-y-0' : '-translate-y-full'
@@ -324,7 +427,6 @@ export function App() {
         }}
       >
         <div className="max-w-3xl lg:max-w-4xl mx-auto px-2 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-1.5 sm:gap-2">
-          {/* Book Picker Trigger */}
           <button
             onClick={() => setShowPicker(true)}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-medium min-w-0 flex-1 sm:flex-initial max-w-[144px] sm:max-w-[260px] transition hover:opacity-85"
@@ -344,7 +446,6 @@ export function App() {
             <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 opacity-60" />
           </button>
 
-          {/* Instant 1-Tap Language Mode Switch (ML | EN) */}
           <div
             className="flex items-center p-0.5 rounded-full border shrink-0"
             style={{
@@ -376,7 +477,6 @@ export function App() {
             </button>
           </div>
 
-          {/* Action Icons */}
           <div className="flex items-center gap-0 sm:gap-1 shrink-0">
             <button
               onClick={() => setShowSearch(true)}
@@ -396,7 +496,7 @@ export function App() {
             <button
               onClick={() => setShowStudy(true)}
               className="p-1.5 sm:p-2 rounded-full hover:opacity-75 transition"
-              title="Bookmarks, Notes & Offline"
+              title="Highlights, Bookmarks & Offline"
             >
               <Bookmark className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
             </button>
@@ -415,15 +515,49 @@ export function App() {
       <main className="max-w-3xl lg:max-w-4xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
         <InstallBanner />
 
-        {/* Quick Devotional & Study Strip (Fits 320px cleanly) */}
+        {/* One-Tap Resume Listening Card for Busy Working Parents */}
+        {audioResume && resumeBookMeta && !showAudio && (
+          <div
+            className="mb-4 p-3 rounded-2xl border flex items-center justify-between gap-3"
+            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                Resume Listening
+              </div>
+              <div className="text-xs sm:text-sm font-medium truncate">
+                {audioResume.mode === 'ml' ? resumeBookMeta.mlName : resumeBookMeta.enName}{' '}
+                {audioResume.chapter}:{audioResume.verse}
+              </div>
+            </div>
+            <button
+              onClick={handleResumeAudio}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-white text-xs font-semibold shrink-0 transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--accent)' }}
+            >
+              <Play className="w-3.5 h-3.5" />
+              Listen
+            </button>
+          </div>
+        )}
+
+        {/* Quick Devotional, Situations & Ergonomics Strip */}
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-3 mb-3">
+          <button
+            onClick={() => setShowSituations(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+          >
+            <Compass className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            {isMl ? 'സാഹചര്യങ്ങൾ' : 'Situations'}
+          </button>
           <button
             onClick={() => setShowPrayers(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
             <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            {isMl ? 'ജപമാല & പ്രാർത്ഥന' : 'Rosary & Prayers'}
+            {isMl ? 'ജപമാല' : 'Rosary'}
           </button>
           <button
             onClick={() => setShowPlans(true)}
@@ -431,7 +565,7 @@ export function App() {
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
             <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            {isMl ? 'വായനാ പദ്ധതി' : 'Plans & Memory'}
+            {isMl ? 'പദ്ധതി' : 'Plans'}
           </button>
           <button
             onClick={() => setPrayerMode(true)}
@@ -439,11 +573,59 @@ export function App() {
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
             <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            {isMl ? 'കുടുംബപ്രാർത്ഥന' : 'Prayer Mode'}
+            {isMl ? 'പ്രാർത്ഥന മോഡ്' : 'Prayer Mode'}
           </button>
           <button
+            onClick={() =>
+              setAutoScrollLevel((l) => AUTO_SCROLL_SPEEDS[(AUTO_SCROLL_SPEEDS.indexOf(l) + 1) % 4])
+            }
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
+            style={{
+              backgroundColor: autoScrollLevel > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
+              borderColor: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--border-subtle)',
+              color: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+            title="Hands-free Auto-Scroll"
+          >
+            <ScrollText className="w-3.5 h-3.5" />
+            {autoScrollLevel === 0 ? 'Auto-Scroll' : `Scroll ${autoScrollLevel}x`}
+          </button>
+          <button
+            onClick={() => void toggleWakeLock()}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
+            style={{
+              backgroundColor: wakeLockActive ? 'var(--accent-soft)' : 'var(--bg-surface)',
+              borderColor: wakeLockActive ? 'var(--accent)' : 'var(--border-subtle)',
+              color: wakeLockActive ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+            title="Keep screen awake while reading"
+          >
+            <Sun className="w-3.5 h-3.5" />
+            {wakeLockActive ? 'Awake ON' : 'Keep Awake'}
+          </button>
+          <div
+            className="flex items-center rounded-full border shrink-0 overflow-hidden"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+          >
+            <button
+              onClick={() => setSettings({ ...settings, fontSize: Math.max(14, settings.fontSize - 1) })}
+              className="px-2.5 py-1.5 text-xs font-semibold hover:opacity-75"
+              title="Decrease font size"
+            >
+              A-
+            </button>
+            <button
+              onClick={() => setSettings({ ...settings, fontSize: Math.min(26, settings.fontSize + 1) })}
+              className="px-2.5 py-1.5 text-xs font-semibold border-l hover:opacity-75"
+              style={{ borderColor: 'var(--border-subtle)' }}
+              title="Increase font size"
+            >
+              A+
+            </button>
+          </div>
+          <button
             onClick={() => setShowArt((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
             style={{
               backgroundColor: showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
               borderColor: showArt ? 'var(--accent)' : 'var(--border-subtle)',
@@ -451,7 +633,7 @@ export function App() {
             }}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            {showArt ? (isMl ? 'ചിത്രം ON' : 'Art ON') : isMl ? 'ചിത്രം OFF' : 'Art OFF'}
+            {showArt ? 'Art ON' : 'Art OFF'}
           </button>
         </div>
 
@@ -535,7 +717,7 @@ export function App() {
           </div>
         )}
 
-        {/* Chapter Masthead (Single Active Language Only) */}
+        {/* Chapter Masthead */}
         {currentMeta && (
           <div className="mb-5 pb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
@@ -582,7 +764,6 @@ export function App() {
           </div>
         )}
 
-        {/* Loading State */}
         {(loadingManifest || loadingBook) && (
           <div className="py-16 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
             Loading Scripture...
@@ -609,14 +790,39 @@ export function App() {
               const isBookmarked = bookmarks.some((b) => b.key === key);
               const isSelected = selectedVerse?.v === v.v;
               const isAudioActive = audioActiveVerse === v.v;
+              const isCompared = comparedVerses.has(v.v);
               const hlBg = hl ? `var(--hl-${hl})` : undefined;
               const refs = isSelected ? getCrossRefs(bookId, chapterNum, v.v) : [];
+              const versePhrases = phraseHighlights.filter(
+                (p) => p.key === key && p.lang === settings.mode
+              );
+              const otherText = isCompared
+                ? (isMl ? bookData?.enChapters : bookData?.mlChapters)
+                    ?.find((c) => c.chapter === chapterNum)
+                    ?.verses.find((x) => x.v === v.v)?.text
+                : undefined;
 
               return (
                 <div key={v.v}>
                   <div
                     id={`verse-${v.v}`}
-                    onClick={() => setSelectedVerse((cur) => (cur?.v === v.v ? null : v))}
+                    onMouseUp={() => {
+                      const sel = window.getSelection()?.toString().trim() || '';
+                      if (sel.length >= 2 && v.text.includes(sel)) {
+                        setSelectedPhrase(sel);
+                        setSelectedVerse(v);
+                      }
+                    }}
+                    onClick={() => {
+                      const sel = window.getSelection()?.toString().trim() || '';
+                      if (sel.length >= 2 && v.text.includes(sel)) {
+                        setSelectedPhrase(sel);
+                        setSelectedVerse(v);
+                        return;
+                      }
+                      setSelectedPhrase('');
+                      setSelectedVerse((cur) => (cur?.v === v.v ? null : v));
+                    }}
                     className="rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border"
                     style={{
                       backgroundColor: isAudioActive
@@ -639,9 +845,25 @@ export function App() {
                         style={{ fontSize: `${settings.fontSize}px`, lineHeight: settings.lineHeight }}
                       >
                         {isMl ? (
-                          <p className={mlFontClass}>{v.text}</p>
+                          <p className={mlFontClass}>{renderVerseWithPhrases(v.text, versePhrases)}</p>
                         ) : (
-                          <p className="font-en-serif">{v.text}</p>
+                          <p className="font-en-serif">{renderVerseWithPhrases(v.text, versePhrases)}</p>
+                        )}
+
+                        {isCompared && otherText && (
+                          <div
+                            className={`${isMl ? 'font-en-serif' : mlFontClass} text-sm p-2.5 rounded-xl border mt-1.5`}
+                            style={{
+                              backgroundColor: 'var(--bg-elevated)',
+                              borderColor: 'var(--border-subtle)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            <span className="text-[10px] font-semibold uppercase tracking-wider block mb-0.5" style={{ color: 'var(--accent)' }}>
+                              {isMl ? 'English (CPDV)' : 'മലയാളം (POC)'}
+                            </span>
+                            {otherText}
+                          </div>
                         )}
 
                         {note && (
@@ -667,23 +889,69 @@ export function App() {
                         style={{ borderColor: 'var(--border-subtle)' }}
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {selectedPhrase && (
+                          <div className="text-[11px]" style={{ color: 'var(--accent)' }}>
+                            Tap a color to highlight selected phrase: "{selectedPhrase.slice(0, 40)}
+                            {selectedPhrase.length > 40 ? '...' : ''}"
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
                             {HIGHLIGHT_OPTIONS.map((opt) => (
                               <button
                                 key={opt.id}
-                                onClick={() => setHighlight(key, hl === opt.id ? null : opt.id)}
+                                onClick={() => {
+                                  if (selectedPhrase) {
+                                    addPhraseHighlight(
+                                      bookId,
+                                      chapterNum,
+                                      v.v,
+                                      selectedPhrase,
+                                      opt.id,
+                                      settings.mode
+                                    );
+                                    setSelectedPhrase('');
+                                    window.getSelection()?.removeAllRanges();
+                                  } else {
+                                    setHighlight(key, hl === opt.id ? null : opt.id);
+                                  }
+                                }}
                                 className="w-6 h-6 rounded-full border-2 transition hover:scale-110"
                                 style={{
                                   backgroundColor: opt.bg,
-                                  borderColor: hl === opt.id ? 'var(--text-primary)' : 'transparent',
+                                  borderColor: !selectedPhrase && hl === opt.id ? 'var(--text-primary)' : 'transparent',
                                 }}
-                                title={`Highlight ${opt.label}`}
+                                title={
+                                  selectedPhrase
+                                    ? `Highlight selected phrase in ${opt.label}`
+                                    : `Highlight verse ${opt.label}`
+                                }
                               />
                             ))}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1 text-xs font-medium">
+                            <button
+                              onClick={() =>
+                                setComparedVerses((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(v.v)) next.delete(v.v);
+                                  else next.add(v.v);
+                                  return next;
+                                })
+                              }
+                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
+                              style={{
+                                backgroundColor: isCompared ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                                color: isCompared ? 'var(--accent)' : 'var(--text-primary)',
+                              }}
+                              title="Compare in other language"
+                            >
+                              <Languages className="w-3.5 h-3.5" />
+                              {isMl ? 'EN' : 'ML'}
+                            </button>
+
                             <button
                               onClick={() =>
                                 toggleBookmark(
@@ -719,6 +987,7 @@ export function App() {
                               onClick={() => {
                                 setAudioActiveVerse(v.v);
                                 setShowAudio(true);
+                                setAutoPlaySignal((s) => s + 1);
                               }}
                               className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
                               style={{ backgroundColor: 'var(--bg-elevated)' }}
@@ -747,7 +1016,6 @@ export function App() {
                           </div>
                         </div>
 
-                        {/* Cross-References */}
                         {refs.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
                             <span className="flex items-center gap-1 font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -827,12 +1095,16 @@ export function App() {
             Developed by Alen Joby
           </p>
           <p className="text-[11px] mt-1 opacity-75">
-            POC Bible · 73 Books · Malayalam & English
+            POC Bible · 73 Books · Malayalam & English ·{' '}
+            {offlineStatus.complete
+              ? 'Offline Ready (73/73)'
+              : offlineStatus.done > 0
+                ? `Caching Offline (${offlineStatus.done}/${offlineStatus.total})`
+                : 'Preparing Offline...'}
           </p>
         </footer>
       </main>
 
-      {/* Copied Toast */}
       {copiedToast && (
         <div
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-medium text-white shadow-lg"
@@ -842,7 +1114,6 @@ export function App() {
         </div>
       )}
 
-      {/* Note Editor Modal */}
       {noteModalVerse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4">
           <div
@@ -893,15 +1164,16 @@ export function App() {
         </div>
       )}
 
-      {/* Built-in Edge / Sarvam TTS Audio Player */}
       {showAudio && currentChapter && currentMeta && (
         <AudioPlayerBar
+          bookId={bookId}
           bookTitle={isMl ? currentMeta.mlAbbr : currentMeta.enName}
           chapter={chapterNum}
           mode={settings.mode}
           artwork={characterArt.image}
           verses={currentChapter.verses}
           activeVerse={audioActiveVerse}
+          autoPlaySignal={autoPlaySignal}
           narratorMl={settings.narratorMl}
           narratorEn={settings.narratorEn}
           onNarratorChange={(lang, voiceId) =>
@@ -911,12 +1183,12 @@ export function App() {
             })
           }
           onActiveVerseChange={setAudioActiveVerse}
+          onRecordResume={(vNum) => recordAudioResume(bookId, chapterNum, vNum, settings.mode)}
           onChapterComplete={goNextChapter}
           onClose={() => setShowAudio(false)}
         />
       )}
 
-      {/* Modals */}
       {showPicker && (
         <BookPickerModal
           books={books}
@@ -952,14 +1224,27 @@ export function App() {
           books={books}
           bookmarks={bookmarks}
           notes={notes}
-          highlightCount={Object.keys(highlights).length}
+          highlights={highlights}
+          phraseHighlights={phraseHighlights}
           streakCount={streak.count}
+          offlineStatus={offlineStatus}
           onJump={(b, c, v) => navigateTo(b, c, v)}
           onRemoveBookmark={(b) => toggleBookmark(b.bookId, b.chapter, b.verse, b.label)}
           onDeleteNote={(n) => saveNote(n.bookId, n.chapter, n.verse, '')}
+          onRemoveHighlight={(key) => setHighlight(key, null)}
+          onRemovePhraseHighlight={removePhraseHighlight}
           onDownloadOffline={downloadAllForOffline}
           onExportBackup={exportStudyData}
           onClose={() => setShowStudy(false)}
+        />
+      )}
+
+      {showSituations && (
+        <SituationsModal
+          mode={settings.mode}
+          getBook={getBook}
+          onJump={(b, c, v) => navigateTo(b, c, v)}
+          onClose={() => setShowSituations(false)}
         />
       )}
 

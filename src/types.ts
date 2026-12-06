@@ -88,6 +88,26 @@ export interface HistoryEntry {
   timestamp: number;
 }
 
+export interface PhraseHighlight {
+  id: string;
+  key: string; // `${bookId}:${chapter}:${verse}`
+  bookId: number;
+  chapter: number;
+  verse: number;
+  phrase: string;
+  color: HighlightColor;
+  lang: ReadingMode;
+  createdAt: number;
+}
+
+export interface AudioResumeState {
+  bookId: number;
+  chapter: number;
+  verse: number;
+  mode: ReadingMode;
+  updatedAt: number;
+}
+
 export interface VerseRef {
   bookId: number;
   chapter: number;

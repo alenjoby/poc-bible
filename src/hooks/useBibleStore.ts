@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  AudioResumeState,
   BookData,
   BookMeta,
   BookmarkItem,
   HighlightColor,
   HistoryEntry,
   NoteItem,
+  PhraseHighlight,
   ReaderSettings,
+  ReadingMode,
 } from '../types';
 
 const STORAGE_KEYS = {
   settings: 'poc_bible_settings_v1',
   highlights: 'poc_bible_highlights_v1',
+  phraseHighlights: 'poc_bible_phrase_highlights_v1',
   notes: 'poc_bible_notes_v1',
   bookmarks: 'poc_bible_bookmarks_v1',
   history: 'poc_bible_history_v1',
   lastPos: 'poc_bible_last_pos_v1',
   streak: 'poc_bible_streak_v1',
+  audioResume: 'poc_bible_audio_resume_v1',
+  offlineDone: 'poc_bible_offline_73_done_v1',
 };
 
 const DEFAULT_SETTINGS: ReaderSettings = {
@@ -55,6 +61,9 @@ export function useBibleStore() {
   const [highlights, setHighlights] = useState<Record<string, HighlightColor>>(() =>
     loadJson(STORAGE_KEYS.highlights, {})
   );
+  const [phraseHighlights, setPhraseHighlights] = useState<PhraseHighlight[]>(() =>
+    loadJson(STORAGE_KEYS.phraseHighlights, [])
+  );
   const [notes, setNotes] = useState<Record<string, NoteItem>>(() =>
     loadJson(STORAGE_KEYS.notes, {})
   );
@@ -65,13 +74,24 @@ export function useBibleStore() {
     loadJson(STORAGE_KEYS.history, [])
   );
   const [lastPos, setLastPos] = useState<{ bookId: number; chapter: number }>(() =>
-    loadJson(STORAGE_KEYS.lastPos, { bookId: 50, chapter: 1 }) // Default: Gospel of John Ch 1
+    loadJson(STORAGE_KEYS.lastPos, { bookId: 50, chapter: 1 })
+  );
+  const [audioResume, setAudioResume] = useState<AudioResumeState | null>(() =>
+    loadJson(STORAGE_KEYS.audioResume, null)
   );
   const [streak, setStreak] = useState<{ count: number; lastDate: string }>(() =>
     loadJson(STORAGE_KEYS.streak, { count: 1, lastDate: new Date().toISOString().slice(0, 10) })
   );
+  const [offlineStatus, setOfflineStatus] = useState<{
+    done: number;
+    total: number;
+    complete: boolean;
+  }>(() => ({
+    done: localStorage.getItem(STORAGE_KEYS.offlineDone) === '1' ? 73 : 0,
+    total: 73,
+    complete: localStorage.getItem(STORAGE_KEYS.offlineDone) === '1',
+  }));
 
-  // Sync theme attribute to <html>
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
@@ -80,6 +100,10 @@ export function useBibleStore() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.highlights, JSON.stringify(highlights));
   }, [highlights]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.phraseHighlights, JSON.stringify(phraseHighlights));
+  }, [phraseHighlights]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.notes, JSON.stringify(notes));
@@ -96,6 +120,12 @@ export function useBibleStore() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.lastPos, JSON.stringify(lastPos));
   }, [lastPos]);
+
+  useEffect(() => {
+    if (audioResume) {
+      localStorage.setItem(STORAGE_KEYS.audioResume, JSON.stringify(audioResume));
+    }
+  }, [audioResume]);
 
   // Update daily reading streak
   useEffect(() => {
@@ -131,6 +161,42 @@ export function useBibleStore() {
     return data;
   }, []);
 
+  const downloadAllForOffline = useCallback(
+    async (onProgress?: (done: number, total: number) => void) => {
+      const total = books.length || 73;
+      let done = 0;
+      const batchSize = 4;
+      for (let i = 1; i <= total; i += batchSize) {
+        const batch = [];
+        for (let id = i; id < i + batchSize && id <= total; id++) {
+          batch.push(
+            getBook(id)
+              .catch(() => null)
+              .finally(() => {
+                done++;
+                setOfflineStatus({ done, total, complete: done >= total });
+                onProgress?.(done, total);
+              })
+          );
+        }
+        await Promise.all(batch);
+      }
+      localStorage.setItem(STORAGE_KEYS.offlineDone, '1');
+      setOfflineStatus({ done: total, total, complete: true });
+    },
+    [books.length, getBook]
+  );
+
+  // Silent background auto-download on first open/install so everything works offline automatically
+  useEffect(() => {
+    if (books.length === 0) return;
+    if (localStorage.getItem(STORAGE_KEYS.offlineDone) === '1') return;
+    const timer = window.setTimeout(() => {
+      void downloadAllForOffline();
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [books.length, downloadAllForOffline]);
+
   const recordPosition = useCallback((bookId: number, chapter: number) => {
     setLastPos({ bookId, chapter });
     setHistory((prev) => {
@@ -139,6 +205,13 @@ export function useBibleStore() {
     });
   }, []);
 
+  const recordAudioResume = useCallback(
+    (bookId: number, chapter: number, verse: number, mode: ReadingMode) => {
+      setAudioResume({ bookId, chapter, verse, mode, updatedAt: Date.now() });
+    },
+    []
+  );
+
   const setHighlight = useCallback((key: string, color: HighlightColor | null) => {
     setHighlights((prev) => {
       const next = { ...prev };
@@ -146,6 +219,31 @@ export function useBibleStore() {
       else next[key] = color;
       return next;
     });
+  }, []);
+
+  const addPhraseHighlight = useCallback(
+    (
+      bookId: number,
+      chapter: number,
+      verse: number,
+      phrase: string,
+      color: HighlightColor,
+      lang: ReadingMode
+    ) => {
+      const clean = phrase.trim();
+      if (!clean) return;
+      const key = `${bookId}:${chapter}:${verse}`;
+      const id = `${key}:${Date.now()}`;
+      setPhraseHighlights((prev) => [
+        { id, key, bookId, chapter, verse, phrase: clean, color, lang, createdAt: Date.now() },
+        ...prev.filter((p) => !(p.key === key && p.phrase === clean)),
+      ]);
+    },
+    []
+  );
+
+  const removePhraseHighlight = useCallback((id: string) => {
+    setPhraseHighlights((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
   const saveNote = useCallback(
@@ -173,31 +271,11 @@ export function useBibleStore() {
     []
   );
 
-  const downloadAllForOffline = useCallback(
-    async (onProgress: (done: number, total: number) => void) => {
-      const total = books.length || 73;
-      let done = 0;
-      const batchSize = 6;
-      for (let i = 1; i <= total; i += batchSize) {
-        const batch = [];
-        for (let id = i; id < i + batchSize && id <= total; id++) {
-          batch.push(
-            getBook(id).finally(() => {
-              done++;
-              onProgress(done, total);
-            })
-          );
-        }
-        await Promise.all(batch);
-      }
-    },
-    [books.length, getBook]
-  );
-
   const exportStudyData = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
       highlights,
+      phraseHighlights,
       notes,
       bookmarks,
       settings,
@@ -209,7 +287,7 @@ export function useBibleStore() {
     a.download = `poc-bible-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [highlights, notes, bookmarks, settings]);
+  }, [highlights, phraseHighlights, notes, bookmarks, settings]);
 
   return {
     books,
@@ -220,6 +298,9 @@ export function useBibleStore() {
     setSettings,
     highlights,
     setHighlight,
+    phraseHighlights,
+    addPhraseHighlight,
+    removePhraseHighlight,
     notes,
     saveNote,
     bookmarks,
@@ -227,7 +308,10 @@ export function useBibleStore() {
     history,
     lastPos,
     recordPosition,
+    audioResume,
+    recordAudioResume,
     streak,
+    offlineStatus,
     downloadAllForOffline,
     exportStudyData,
   };

@@ -1,15 +1,30 @@
-import { Check, DownloadCloud, KeyRound, Loader2, Moon, Pause, Play, SkipBack, SkipForward, Volume2, X } from 'lucide-react';
+import {
+  Car,
+  Check,
+  ChevronRight,
+  DownloadCloud,
+  KeyRound,
+  Loader2,
+  Minimize2,
+  Moon,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EdgeVoice, ReadingMode, Verse } from '../types';
 
 const SARVAM_KEY_STORAGE = 'poc_bible_sarvam_key_v1';
 
 const FALLBACK_VOICES: EdgeVoice[] = [
+  { id: 'biblebrain:human', name: 'Human Studio Audio (Bible Brain)', lang: 'ml', gender: 'Studio', region: 'FCBH' },
   { id: 'ml-IN-SobhanaNeural', name: 'Sobhana (Edge Free)', lang: 'ml', gender: 'Female', region: 'Kerala', provider: 'edge' },
   { id: 'ml-IN-MidhunNeural', name: 'Midhun (Edge Free)', lang: 'ml', gender: 'Male', region: 'Kerala', provider: 'edge' },
-  { id: 'sarvam:ritu', name: 'Ritu (Sarvam Bulbul V3 - Best ML)', lang: 'ml', gender: 'Female', region: 'India', provider: 'sarvam' },
-  { id: 'sarvam:shubh', name: 'Shubh (Sarvam Bulbul V3 - Best ML)', lang: 'ml', gender: 'Male', region: 'India', provider: 'sarvam' },
-  { id: 'sarvam:simran', name: 'Simran (Sarvam Bulbul V3)', lang: 'ml', gender: 'Female', region: 'India', provider: 'sarvam' },
+  { id: 'sarvam:ritu', name: 'Ritu (Sarvam Bulbul V3)', lang: 'ml', gender: 'Female', region: 'India', provider: 'sarvam' },
+  { id: 'sarvam:shubh', name: 'Shubh (Sarvam Bulbul V3)', lang: 'ml', gender: 'Male', region: 'India', provider: 'sarvam' },
   { id: 'en-US-AriaNeural', name: 'Aria', lang: 'en', gender: 'Female', region: 'US', provider: 'edge' },
   { id: 'en-US-GuyNeural', name: 'Guy', lang: 'en', gender: 'Male', region: 'US', provider: 'edge' },
   { id: 'en-GB-SoniaNeural', name: 'Sonia', lang: 'en', gender: 'Female', region: 'UK', provider: 'edge' },
@@ -19,39 +34,48 @@ const FALLBACK_VOICES: EdgeVoice[] = [
 ];
 
 interface AudioPlayerBarProps {
+  bookId: number;
   bookTitle: string;
   chapter: number;
   mode: ReadingMode;
   artwork?: string;
   verses: Verse[];
   activeVerse: number | null;
+  autoPlaySignal: number;
   narratorMl: string;
   narratorEn: string;
   onNarratorChange: (lang: ReadingMode, voiceId: string) => void;
   onActiveVerseChange: (verseNum: number | null) => void;
+  onRecordResume: (verseNum: number) => void;
   onChapterComplete: () => void;
   onClose: () => void;
 }
 
 export function AudioPlayerBar({
+  bookId,
   bookTitle,
   chapter,
   mode,
   artwork,
   verses,
   activeVerse,
+  autoPlaySignal,
   narratorMl,
   narratorEn,
   onNarratorChange,
   onActiveVerseChange,
+  onRecordResume,
   onChapterComplete,
   onClose,
 }: AudioPlayerBarProps) {
   const [voices, setVoices] = useState<EdgeVoice[]>(FALLBACK_VOICES);
+  const [bibleBrainReady, setBibleBrainReady] = useState(false);
+  const [attribution, setAttribution] = useState('');
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [rate, setRate] = useState(1);
   const [sleepMinutes, setSleepMinutes] = useState(0);
+  const [commuteMode, setCommuteMode] = useState(false);
   const [sarvamKey, setSarvamKey] = useState(() => localStorage.getItem(SARVAM_KEY_STORAGE) || '');
   const [showKeyPrompt, setShowKeyPrompt] = useState(false);
   const [keyInput, setKeyInput] = useState('');
@@ -61,18 +85,39 @@ export function AudioPlayerBar({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stopFlagRef = useRef(false);
   const sleepTimerRef = useRef<number | null>(null);
+  const pendingAutoContinueRef = useRef(false);
 
   const currentVoiceId = mode === 'ml' ? narratorMl : narratorEn;
-  const languageVoices = useMemo(
-    () => voices.filter((v) => v.lang === mode),
-    [voices, mode]
-  );
+
+  const languageVoices = useMemo(() => {
+    const base = voices.filter((v) => v.lang === mode);
+    if (bibleBrainReady) {
+      return [
+        {
+          id: 'biblebrain:human',
+          name: 'Human Studio Audio (Bible Brain)',
+          lang: mode,
+          gender: 'Studio',
+          region: 'FCBH',
+        },
+        ...base.filter((v) => v.id !== 'biblebrain:human'),
+      ];
+    }
+    return base.filter((v) => v.id !== 'biblebrain:human');
+  }, [voices, mode, bibleBrainReady]);
 
   useEffect(() => {
     fetch('/api/tts/voices')
       .then((r) => (r.ok ? r.json() : null))
       .then((list: EdgeVoice[] | null) => {
         if (Array.isArray(list) && list.length > 0) setVoices(list);
+      })
+      .catch(() => {});
+
+    fetch('/api/audio/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { available?: boolean } | null) => {
+        if (d?.available) setBibleBrainReady(true);
       })
       .catch(() => {});
 
@@ -102,6 +147,7 @@ export function AudioPlayerBar({
 
   const stopPlayback = useCallback(() => {
     stopFlagRef.current = true;
+    pendingAutoContinueRef.current = false;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = '';
@@ -112,11 +158,7 @@ export function AudioPlayerBar({
   }, []);
 
   const buildTtsUrl = (text: string, voice: string, spd: number) => {
-    const params = new URLSearchParams({
-      voice,
-      rate: String(spd),
-      text,
-    });
+    const params = new URLSearchParams({ voice, rate: String(spd), text });
     return `/api/tts?${params.toString()}`;
   };
 
@@ -135,16 +177,63 @@ export function AudioPlayerBar({
     });
   };
 
+  const playBibleBrainChapter = async (): Promise<boolean> => {
+    setBuffering(true);
+    try {
+      const resp = await fetch(`/api/audio/chapter?lang=${mode}&bookId=${bookId}&chapter=${chapter}`);
+      if (!resp.ok) {
+        setBuffering(false);
+        return false;
+      }
+      const data = (await resp.json()) as {
+        url?: string;
+        timestamps?: { verse: number; time: number }[];
+        attribution?: string;
+      };
+      if (!data.url) {
+        setBuffering(false);
+        return false;
+      }
+      setAttribution(data.attribution || 'Audio provided by Faith Comes By Hearing / Bible Brain');
+
+      await new Promise<void>((resolve) => {
+        const audio = audioRef.current ?? new Audio();
+        audioRef.current = audio;
+        audio.src = data.url!;
+        audio.playbackRate = rate;
+        setBuffering(false);
+
+        audio.ontimeupdate = () => {
+          if (!data.timestamps || data.timestamps.length === 0) return;
+          const t = audio.currentTime;
+          let matched = data.timestamps[0]?.verse ?? 1;
+          for (const ts of data.timestamps) {
+            if (ts.time <= t) matched = ts.verse;
+            else break;
+          }
+          onActiveVerseChange(matched);
+          onRecordResume(matched);
+        };
+        audio.onended = () => resolve();
+        audio.onerror = () => resolve();
+        audio.play().catch(() => resolve());
+      });
+      return true;
+    } catch {
+      setBuffering(false);
+      return false;
+    }
+  };
+
   const playClip = async (text: string, voice: string, nextText?: string): Promise<void> => {
     if (!text.trim()) return;
     setBuffering(true);
     setTtsNotice('');
+    setAttribution('');
 
     try {
       const headers: Record<string, string> = {};
-      if (voice.startsWith('sarvam:') && sarvamKey) {
-        headers['x-sarvam-key'] = sarvamKey;
-      }
+      if (voice.startsWith('sarvam:') && sarvamKey) headers['x-sarvam-key'] = sarvamKey;
 
       const resp = await fetch(buildTtsUrl(text, voice, rate), { headers });
       if (resp.status === 401) {
@@ -204,39 +293,70 @@ export function AudioPlayerBar({
     stopFlagRef.current = false;
     setPlaying(true);
 
+    if (voice === 'biblebrain:human') {
+      const ok = await playBibleBrainChapter();
+      if (ok && !stopFlagRef.current) {
+        pendingAutoContinueRef.current = true;
+        onChapterComplete();
+        return;
+      }
+      if (stopFlagRef.current) return;
+    }
+
+    const fallbackVoice =
+      voice === 'biblebrain:human'
+        ? mode === 'ml'
+          ? 'ml-IN-SobhanaNeural'
+          : 'en-US-AriaNeural'
+        : voice;
+
     for (let i = startIdx; i < verses.length; i++) {
       if (stopFlagRef.current) return;
       const v = verses[i];
-      const text = v.text;
-      const nextText = verses[i + 1]?.text;
       onActiveVerseChange(v.v);
-      await playClip(text, voice, nextText);
+      onRecordResume(v.v);
+      await playClip(v.text, fallbackVoice, verses[i + 1]?.text);
     }
 
     if (!stopFlagRef.current) {
-      setPlaying(false);
-      onActiveVerseChange(null);
+      pendingAutoContinueRef.current = true;
       onChapterComplete();
     }
   };
+
+  // Continuous chapter-to-chapter autoplay when chapter changes
+  useEffect(() => {
+    if (pendingAutoContinueRef.current && verses.length > 0) {
+      pendingAutoContinueRef.current = false;
+      void playFromIndex(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookId, chapter, verses]);
+
+  // Trigger autoplay from "Resume Listening" card
+  useEffect(() => {
+    if (autoPlaySignal > 0 && verses.length > 0) {
+      const idx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
+      void playFromIndex(idx);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPlaySignal]);
 
   const togglePlay = () => {
     if (playing) {
       stopPlayback();
     } else {
-      const idx = activeVerse
-        ? Math.max(0, verses.findIndex((v) => v.v === activeVerse))
-        : 0;
+      const idx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
       void playFromIndex(idx);
     }
   };
 
   const stepVerse = (delta: number) => {
-    const curIdx = activeVerse
-      ? Math.max(0, verses.findIndex((v) => v.v === activeVerse))
-      : 0;
+    const curIdx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
     const nextIdx = Math.min(verses.length - 1, Math.max(0, curIdx + delta));
-    onActiveVerseChange(verses[nextIdx]?.v ?? 1);
+    const vNum = verses[nextIdx]?.v ?? 1;
+    onActiveVerseChange(vNum);
+    onRecordResume(vNum);
     if (playing) {
       void playFromIndex(nextIdx);
     }
@@ -249,9 +369,7 @@ export function AudioPlayerBar({
       return;
     }
     if (playing) {
-      const idx = activeVerse
-        ? Math.max(0, verses.findIndex((v) => v.v === activeVerse))
-        : 0;
+      const idx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
       void playFromIndex(idx, voiceId);
     }
   };
@@ -274,12 +392,16 @@ export function AudioPlayerBar({
     setSleepMinutes(opts[(opts.indexOf(sleepMinutes) + 1) % opts.length]);
   };
 
-  // Lock-screen & Bluetooth MediaSession controls
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `${bookTitle} ${chapter}${activeVerse ? `:${activeVerse}` : ''}`,
-      artist: currentVoiceId.startsWith('sarvam:') ? 'Sarvam Bulbul V3' : 'Edge Neural Audio',
+      artist:
+        currentVoiceId === 'biblebrain:human'
+          ? 'Bible Brain Studio Audio'
+          : currentVoiceId.startsWith('sarvam:')
+            ? 'Sarvam Bulbul V3'
+            : 'Edge Neural Audio',
       album: 'POC Bible',
       artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [],
     });
@@ -307,17 +429,100 @@ export function AudioPlayerBar({
     for (let i = 0; i < verses.length; i += 3) {
       const slice = verses.slice(i, i + 3);
       await Promise.all(
-        slice.map((v) => {
-          return fetch(buildTtsUrl(v.text, currentVoiceId, rate), { headers })
+        slice.map((v) =>
+          fetch(buildTtsUrl(v.text, currentVoiceId, rate), { headers })
             .catch(() => {})
             .finally(() => {
               done++;
               setCacheProgress({ done, total: verses.length });
-            });
-        })
+            })
+        )
       );
     }
   };
+
+  const currentVerseObj = verses.find((v) => v.v === activeVerse) ?? verses[0];
+
+  if (commuteMode) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col justify-between p-5 sm:p-10 select-none"
+        style={{ backgroundColor: '#0C0D10', color: '#F5F2EB' }}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs uppercase tracking-widest font-semibold" style={{ color: '#D49B54' }}>
+              Hands-Free Listening Mode
+            </div>
+            <div className="text-lg sm:text-xl font-semibold mt-0.5">
+              {bookTitle} {chapter}
+              {activeVerse ? `:${activeVerse}` : ''}
+            </div>
+          </div>
+          <button
+            onClick={() => setCommuteMode(false)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium"
+          >
+            <Minimize2 className="w-4 h-4" />
+            Minimize
+          </button>
+        </div>
+
+        <div className="my-auto max-w-2xl mx-auto text-center px-2 space-y-3">
+          {currentVerseObj && (
+            <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-xl sm:text-3xl leading-relaxed`}>
+              {currentVerseObj.text}
+            </p>
+          )}
+          {attribution && <p className="text-xs opacity-60">{attribution}</p>}
+        </div>
+
+        <div className="max-w-md mx-auto w-full space-y-5">
+          <div className="flex items-center justify-center gap-6">
+            <button
+              onClick={() => stepVerse(-1)}
+              className="p-5 rounded-full bg-white/10 hover:bg-white/20 transition"
+              title="Previous verse"
+            >
+              <SkipBack className="w-7 h-7" />
+            </button>
+            <button
+              onClick={togglePlay}
+              className="p-7 rounded-full text-white shadow-xl transition hover:scale-105"
+              style={{ backgroundColor: 'var(--accent)' }}
+              title={playing ? 'Pause' : 'Play'}
+            >
+              {buffering ? (
+                <Loader2 className="w-9 h-9 animate-spin" />
+              ) : playing ? (
+                <Pause className="w-9 h-9" />
+              ) : (
+                <Play className="w-9 h-9 ml-1" />
+              )}
+            </button>
+            <button
+              onClick={() => stepVerse(1)}
+              className="p-5 rounded-full bg-white/10 hover:bg-white/20 transition"
+              title="Next verse"
+            >
+              <SkipForward className="w-7 h-7" />
+            </button>
+          </div>
+
+          <button
+            onClick={() => {
+              pendingAutoContinueRef.current = playing;
+              onChapterComplete();
+            }}
+            className="w-full py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center justify-center gap-2 text-sm font-medium"
+          >
+            Next Chapter
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -338,11 +543,21 @@ export function AudioPlayerBar({
             </span>
           </div>
           <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-            {currentVoiceId.startsWith('sarvam:') ? 'Sarvam Bulbul V3 Malayalam' : `Edge Neural Audio (${mode === 'ml' ? 'Malayalam' : 'English'})`}
+            {attribution ||
+              (currentVoiceId.startsWith('sarvam:')
+                ? 'Sarvam Bulbul V3'
+                : `Edge Neural Audio (${mode === 'ml' ? 'Malayalam' : 'English'})`)}
           </p>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => setCommuteMode(true)}
+            className="p-2 rounded-full hover:opacity-80 transition"
+            title="Hands-Free Commute Mode"
+          >
+            <Car className="w-4 h-4" />
+          </button>
           <button
             onClick={() => stepVerse(-1)}
             className="p-2 rounded-full hover:opacity-80 transition"
@@ -385,7 +600,7 @@ export function AudioPlayerBar({
         </div>
       </div>
 
-      {/* Narrator Selector + Speed & Sleep */}
+      {/* Narrator Selector + Cache, Speed & Sleep */}
       <div
         className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t text-xs"
         style={{ borderColor: 'var(--border-subtle)' }}
@@ -423,7 +638,7 @@ export function AudioPlayerBar({
                 borderColor: 'var(--border-subtle)',
                 color: sarvamKey ? 'var(--accent)' : 'var(--text-secondary)',
               }}
-              title="Set Sarvam AI API Key for Best Malayalam Voice"
+              title="Set Sarvam AI API Key"
             >
               <KeyRound className="w-3.5 h-3.5" />
             </button>
@@ -431,32 +646,34 @@ export function AudioPlayerBar({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            onClick={preCacheChapterAudio}
-            className="flex items-center gap-1 px-2 py-1 rounded-md font-medium"
-            style={{
-              backgroundColor:
-                cacheProgress && cacheProgress.done === cacheProgress.total
-                  ? 'var(--accent-soft)'
-                  : 'var(--bg-surface)',
-              color:
-                cacheProgress && cacheProgress.done === cacheProgress.total
-                  ? 'var(--accent)'
-                  : 'var(--text-secondary)',
-            }}
-            title="Cache chapter audio for smooth offline playback"
-          >
-            {cacheProgress && cacheProgress.done === cacheProgress.total ? (
-              <Check className="w-3 h-3" />
-            ) : (
-              <DownloadCloud className="w-3 h-3" />
-            )}
-            {cacheProgress
-              ? cacheProgress.done === cacheProgress.total
-                ? 'Cached'
-                : `${cacheProgress.done}/${cacheProgress.total}`
-              : 'Cache'}
-          </button>
+          {currentVoiceId !== 'biblebrain:human' && (
+            <button
+              onClick={preCacheChapterAudio}
+              className="flex items-center gap-1 px-2 py-1 rounded-md font-medium"
+              style={{
+                backgroundColor:
+                  cacheProgress && cacheProgress.done === cacheProgress.total
+                    ? 'var(--accent-soft)'
+                    : 'var(--bg-surface)',
+                color:
+                  cacheProgress && cacheProgress.done === cacheProgress.total
+                    ? 'var(--accent)'
+                    : 'var(--text-secondary)',
+              }}
+              title="Cache chapter audio"
+            >
+              {cacheProgress && cacheProgress.done === cacheProgress.total ? (
+                <Check className="w-3 h-3" />
+              ) : (
+                <DownloadCloud className="w-3 h-3" />
+              )}
+              {cacheProgress
+                ? cacheProgress.done === cacheProgress.total
+                  ? 'Cached'
+                  : `${cacheProgress.done}/${cacheProgress.total}`
+                : 'Cache'}
+            </button>
+          )}
           <button
             onClick={cycleRate}
             className="px-2 py-1 rounded-md font-medium"
