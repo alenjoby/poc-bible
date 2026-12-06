@@ -3,7 +3,6 @@ import {
   Check,
   ChevronRight,
   DownloadCloud,
-  KeyRound,
   Loader2,
   Minimize2,
   Moon,
@@ -17,14 +16,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EdgeVoice, ReadingMode, Verse } from '../types';
 
-const SARVAM_KEY_STORAGE = 'poc_bible_sarvam_key_v1';
-
 const FALLBACK_VOICES: EdgeVoice[] = [
-  { id: 'biblebrain:human', name: 'Human Studio Audio (Bible Brain)', lang: 'ml', gender: 'Studio', region: 'FCBH' },
-  { id: 'ml-IN-SobhanaNeural', name: 'Sobhana (Edge Free)', lang: 'ml', gender: 'Female', region: 'Kerala', provider: 'edge' },
-  { id: 'ml-IN-MidhunNeural', name: 'Midhun (Edge Free)', lang: 'ml', gender: 'Male', region: 'Kerala', provider: 'edge' },
-  { id: 'sarvam:ritu', name: 'Ritu (Sarvam Bulbul V3)', lang: 'ml', gender: 'Female', region: 'India', provider: 'sarvam' },
-  { id: 'sarvam:shubh', name: 'Shubh (Sarvam Bulbul V3)', lang: 'ml', gender: 'Male', region: 'India', provider: 'sarvam' },
+  { id: 'ml-IN-SobhanaNeural', name: 'Sobhana (Kerala)', lang: 'ml', gender: 'Female', region: 'Kerala', provider: 'edge' },
+  { id: 'ml-IN-MidhunNeural', name: 'Midhun (Kerala)', lang: 'ml', gender: 'Male', region: 'Kerala', provider: 'edge' },
   { id: 'en-US-AriaNeural', name: 'Aria', lang: 'en', gender: 'Female', region: 'US', provider: 'edge' },
   { id: 'en-US-GuyNeural', name: 'Guy', lang: 'en', gender: 'Male', region: 'US', provider: 'edge' },
   { id: 'en-GB-SoniaNeural', name: 'Sonia', lang: 'en', gender: 'Female', region: 'UK', provider: 'edge' },
@@ -76,10 +70,6 @@ export function AudioPlayerBar({
   const [rate, setRate] = useState(1);
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const [commuteMode, setCommuteMode] = useState(false);
-  const [sarvamKey, setSarvamKey] = useState(() => localStorage.getItem(SARVAM_KEY_STORAGE) || '');
-  const [showKeyPrompt, setShowKeyPrompt] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
-  const [ttsNotice, setTtsNotice] = useState('');
   const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -87,15 +77,13 @@ export function AudioPlayerBar({
   const sleepTimerRef = useRef<number | null>(null);
   const pendingAutoContinueRef = useRef(false);
 
-  const currentVoiceId = mode === 'ml' ? narratorMl : narratorEn;
-
   const languageVoices = useMemo(() => {
     const base = voices.filter((v) => v.lang === mode);
     if (bibleBrainReady) {
       return [
         {
           id: 'biblebrain:human',
-          name: 'Human Studio Audio (Bible Brain)',
+          name: 'Human Studio Audio',
           lang: mode,
           gender: 'Studio',
           region: 'FCBH',
@@ -105,6 +93,11 @@ export function AudioPlayerBar({
     }
     return base.filter((v) => v.id !== 'biblebrain:human');
   }, [voices, mode, bibleBrainReady]);
+
+  const rawVoiceId = mode === 'ml' ? narratorMl : narratorEn;
+  const currentVoiceId = languageVoices.some((v) => v.id === rawVoiceId)
+    ? rawVoiceId
+    : languageVoices[0]?.id ?? (mode === 'ml' ? 'ml-IN-SobhanaNeural' : 'en-US-AriaNeural');
 
   useEffect(() => {
     fetch('/api/tts/voices')
@@ -194,7 +187,7 @@ export function AudioPlayerBar({
         setBuffering(false);
         return false;
       }
-      setAttribution(data.attribution || 'Audio provided by Faith Comes By Hearing / Bible Brain');
+      setAttribution(data.attribution || 'Audio provided by Faith Comes By Hearing');
 
       await new Promise<void>((resolve) => {
         const audio = audioRef.current ?? new Audio();
@@ -228,26 +221,14 @@ export function AudioPlayerBar({
   const playClip = async (text: string, voice: string, nextText?: string): Promise<void> => {
     if (!text.trim()) return;
     setBuffering(true);
-    setTtsNotice('');
     setAttribution('');
 
     try {
-      const headers: Record<string, string> = {};
-      if (voice.startsWith('sarvam:') && sarvamKey) headers['x-sarvam-key'] = sarvamKey;
-
-      const resp = await fetch(buildTtsUrl(text, voice, rate), { headers });
-      if (resp.status === 401) {
-        setBuffering(false);
-        setPlaying(false);
-        stopFlagRef.current = true;
-        setShowKeyPrompt(true);
-        setTtsNotice('Add your free Sarvam AI API key to use Bulbul V3 Malayalam.');
-        return;
-      }
+      const resp = await fetch(buildTtsUrl(text, voice, rate));
       if (!resp.ok) throw new Error('TTS request failed');
 
       if (nextText) {
-        fetch(buildTtsUrl(nextText, voice, rate), { headers }).catch(() => {});
+        fetch(buildTtsUrl(nextText, voice, rate)).catch(() => {});
       }
 
       const blob = await resp.blob();
@@ -283,11 +264,6 @@ export function AudioPlayerBar({
   const playFromIndex = async (startIdx: number, voiceOverride?: string) => {
     if (verses.length === 0) return;
     const voice = voiceOverride || currentVoiceId;
-    if (voice.startsWith('sarvam:') && !sarvamKey) {
-      setShowKeyPrompt(true);
-      setTtsNotice('Enter your Sarvam AI API key for Bulbul V3 Malayalam.');
-      return;
-    }
 
     stopPlayback();
     stopFlagRef.current = false;
@@ -324,7 +300,6 @@ export function AudioPlayerBar({
     }
   };
 
-  // Continuous chapter-to-chapter autoplay when chapter changes
   useEffect(() => {
     if (pendingAutoContinueRef.current && verses.length > 0) {
       pendingAutoContinueRef.current = false;
@@ -333,7 +308,6 @@ export function AudioPlayerBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, chapter, verses]);
 
-  // Trigger autoplay from "Resume Listening" card
   useEffect(() => {
     if (autoPlaySignal > 0 && verses.length > 0) {
       const idx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
@@ -364,22 +338,10 @@ export function AudioPlayerBar({
 
   const handleVoiceSelect = (voiceId: string) => {
     onNarratorChange(mode, voiceId);
-    if (voiceId.startsWith('sarvam:') && !sarvamKey) {
-      setShowKeyPrompt(true);
-      return;
-    }
     if (playing) {
       const idx = activeVerse ? Math.max(0, verses.findIndex((v) => v.v === activeVerse)) : 0;
       void playFromIndex(idx, voiceId);
     }
-  };
-
-  const saveSarvamKey = () => {
-    const trimmed = keyInput.trim();
-    localStorage.setItem(SARVAM_KEY_STORAGE, trimmed);
-    setSarvamKey(trimmed);
-    setShowKeyPrompt(false);
-    setTtsNotice('');
   };
 
   const cycleRate = () => {
@@ -396,12 +358,7 @@ export function AudioPlayerBar({
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `${bookTitle} ${chapter}${activeVerse ? `:${activeVerse}` : ''}`,
-      artist:
-        currentVoiceId === 'biblebrain:human'
-          ? 'Bible Brain Studio Audio'
-          : currentVoiceId.startsWith('sarvam:')
-            ? 'Sarvam Bulbul V3'
-            : 'Edge Neural Audio',
+      artist: currentVoiceId === 'biblebrain:human' ? 'Studio Audio' : 'POC Bible Audio',
       album: 'POC Bible',
       artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [],
     });
@@ -418,19 +375,13 @@ export function AudioPlayerBar({
 
   const preCacheChapterAudio = async () => {
     if (verses.length === 0) return;
-    if (currentVoiceId.startsWith('sarvam:') && !sarvamKey) {
-      setShowKeyPrompt(true);
-      return;
-    }
     setCacheProgress({ done: 0, total: verses.length });
-    const headers: Record<string, string> = {};
-    if (currentVoiceId.startsWith('sarvam:') && sarvamKey) headers['x-sarvam-key'] = sarvamKey;
     let done = 0;
     for (let i = 0; i < verses.length; i += 3) {
       const slice = verses.slice(i, i + 3);
       await Promise.all(
         slice.map((v) =>
-          fetch(buildTtsUrl(v.text, currentVoiceId, rate), { headers })
+          fetch(buildTtsUrl(v.text, currentVoiceId, rate))
             .catch(() => {})
             .finally(() => {
               done++;
@@ -543,10 +494,7 @@ export function AudioPlayerBar({
             </span>
           </div>
           <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-            {attribution ||
-              (currentVoiceId.startsWith('sarvam:')
-                ? 'Sarvam Bulbul V3'
-                : `Edge Neural Audio (${mode === 'ml' ? 'Malayalam' : 'English'})`)}
+            {attribution || `Audio Bible (${mode === 'ml' ? 'Malayalam' : 'English'})`}
           </p>
         </div>
 
@@ -626,23 +574,6 @@ export function AudioPlayerBar({
               </option>
             ))}
           </select>
-          {mode === 'ml' && (
-            <button
-              onClick={() => {
-                setKeyInput(sarvamKey);
-                setShowKeyPrompt((s) => !s);
-              }}
-              className="p-1.5 rounded-lg border shrink-0"
-              style={{
-                backgroundColor: sarvamKey ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                color: sarvamKey ? 'var(--accent)' : 'var(--text-secondary)',
-              }}
-              title="Set Sarvam AI API Key"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -696,49 +627,6 @@ export function AudioPlayerBar({
           </button>
         </div>
       </div>
-
-      {ttsNotice && (
-        <p className="text-[11px] mt-1.5" style={{ color: 'var(--accent)' }}>
-          {ttsNotice}
-        </p>
-      )}
-
-      {showKeyPrompt && (
-        <div
-          className="mt-2 pt-2 border-t space-y-2 text-xs"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">Sarvam AI API Key (Bulbul V3 Malayalam)</span>
-            <a
-              href="https://dashboard.sarvam.ai"
-              target="_blank"
-              rel="noreferrer"
-              className="underline text-[11px]"
-              style={{ color: 'var(--accent)' }}
-            >
-              Get Free Key
-            </a>
-          </div>
-          <div className="flex gap-1.5">
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Paste Sarvam API key..."
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border text-xs outline-none"
-              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-            />
-            <button
-              onClick={saveSarvamKey}
-              className="px-3 py-1.5 rounded-lg text-white font-medium shrink-0"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

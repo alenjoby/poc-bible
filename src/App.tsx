@@ -1023,6 +1023,15 @@ export function App() {
                         setSelectedVerse(v);
                       }
                     }}
+                    onTouchEnd={() => {
+                      window.setTimeout(() => {
+                        const sel = window.getSelection()?.toString().trim() || '';
+                        if (sel.length >= 2 && v.text.includes(sel)) {
+                          setSelectedPhrase(sel);
+                          setSelectedVerse(v);
+                        }
+                      }, 80);
+                    }}
                     onClick={() => {
                       const sel = window.getSelection()?.toString().trim() || '';
                       if (sel.length >= 2 && v.text.includes(sel)) {

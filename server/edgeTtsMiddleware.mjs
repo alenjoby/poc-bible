@@ -77,8 +77,10 @@ export async function edgeTtsMiddleware(req, res, next) {
   const url = new URL(req.url, 'http://localhost');
 
   if (url.pathname === '/api/tts/voices') {
+    const hasSarvam = Boolean(process.env.SARVAM_API_KEY);
+    const available = EDGE_VOICES.filter((v) => v.provider !== 'sarvam' || hasSarvam);
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(EDGE_VOICES));
+    res.end(JSON.stringify(available));
     return;
   }
 

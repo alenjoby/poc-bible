@@ -1,4 +1,4 @@
-import { Bell, BellRing, Check, Smartphone, X } from 'lucide-react';
+import { Bell, BellRing, Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { DailyReminderSettings } from '../types';
 
@@ -22,9 +22,9 @@ export function ReminderModal({ reminder, onChange, onSendNow, onClose }: Remind
     const res = await Notification.requestPermission();
     if (res === 'granted') {
       onChange({ ...reminder, enabled: true });
-      setStatusMsg('Daily Word notifications enabled!');
+      setStatusMsg('Daily Word alerts enabled!');
     } else {
-      setStatusMsg('Permission denied. Allow notifications in browser/phone settings.');
+      setStatusMsg('Please allow notifications in your browser or phone settings.');
     }
   };
 
@@ -33,7 +33,7 @@ export function ReminderModal({ reminder, onChange, onSendNow, onClose }: Remind
     setStatusMsg(
       ok
         ? 'Notification sent! Check your notification bar.'
-        : 'Enable notification permission first (on iPhone, install to Home Screen first).'
+        : 'Please allow notifications first (on iPhone, add POC Bible to your Home Screen first).'
     );
   };
 
@@ -54,7 +54,7 @@ export function ReminderModal({ reminder, onChange, onSendNow, onClose }: Remind
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-2">
             <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <h2 className="font-semibold text-base">Daily Verse & Lock Screen</h2>
+            <h2 className="font-semibold text-base">Daily Word Alerts</h2>
           </div>
           <button onClick={onClose} className="p-2 rounded-full hover:opacity-80">
             <X className="w-5 h-5" />
@@ -68,9 +68,9 @@ export function ReminderModal({ reminder, onChange, onSendNow, onClose }: Remind
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-semibold text-sm">Daily Word Reminder</div>
+                <div className="font-semibold text-sm">Daily Verse Reminder</div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  Show today’s Malayalam/English Bible verse in your notification tray.
+                  Receive today’s Bible verse in your notification bar.
                 </p>
               </div>
               <input
@@ -127,25 +127,6 @@ export function ReminderModal({ reminder, onChange, onSendNow, onClose }: Remind
                 {statusMsg}
               </p>
             )}
-          </div>
-
-          <div
-            className="p-3.5 rounded-2xl border space-y-2 text-xs leading-relaxed"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-          >
-            <div className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-primary)' }}>
-              <Smartphone className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-              Lock Screen, Shortcuts & Widgets Info
-            </div>
-            <p>
-              <strong>Lock Screen Audio:</strong> Works automatically whenever Audio Bible is playing (shows verse title, artwork & Play/Pause/Next on Android & iPhone lock screens).
-            </p>
-            <p>
-              <strong>Home Screen Quick Actions:</strong> Long-press the installed POC Bible icon on Android for 1-tap shortcuts to Today’s Word, Resume Audio, and Rosary.
-            </p>
-            <p>
-              <strong>iPhone Notifications & Widgets:</strong> On iPhone, install POC Bible to your Home Screen first to enable notifications. True Home Screen wallpaper widgets (2x2 / 4x2) require a native Android/iOS app build (e.g., wrapping this project with Capacitor later).
-            </p>
           </div>
         </div>
       </div>
