@@ -22,7 +22,7 @@ const STORAGE_KEYS = {
   lastPos: 'poc_bible_last_pos_v1',
   streak: 'poc_bible_streak_v1',
   audioResume: 'poc_bible_audio_resume_v1',
-  offlineDone: 'poc_bible_offline_73_done_v1',
+  offlineDone: 'poc_bible_offline_73_done_v2',
 };
 
 const DEFAULT_SETTINGS: ReaderSettings = {

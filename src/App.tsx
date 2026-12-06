@@ -192,11 +192,14 @@ export function App() {
 
   const isMl = settings.mode === 'ml';
   const currentMeta = useMemo(() => books.find((b) => b.id === bookId), [books, bookId]);
-  const maxChapters = currentMeta ? (isMl ? currentMeta.chaptersMl : currentMeta.chaptersEn) : 1;
-  const activeChaptersList = useMemo(
-    () => (bookData ? (isMl ? bookData.mlChapters : bookData.enChapters) : []),
-    [bookData, isMl]
-  );
+  const maxChapters = currentMeta
+    ? (isMl ? currentMeta.chaptersMl ?? currentMeta.chapters : currentMeta.chaptersEn ?? currentMeta.chapters) || 1
+    : 1;
+  const activeChaptersList = useMemo(() => {
+    if (!bookData) return [];
+    const legacy = (bookData as unknown as { chapters?: typeof bookData.mlChapters }).chapters;
+    return (isMl ? bookData.mlChapters : bookData.enChapters) ?? legacy ?? [];
+  }, [bookData, isMl]);
   const currentChapter = useMemo(
     () => activeChaptersList.find((c) => c.chapter === chapterNum) ?? activeChaptersList[0] ?? null,
     [activeChaptersList, chapterNum]
