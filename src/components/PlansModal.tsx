@@ -8,11 +8,20 @@ const PLANS_STORAGE = 'poc_bible_plan_done_v1';
 interface PlansModalProps {
   mode: ReadingMode;
   getBook: (id: number) => Promise<BookData>;
+  masteredIds: string[];
+  onToggleMastered: (id: string) => void;
   onJump: (bookId: number, chapter: number, verse?: number) => void;
   onClose: () => void;
 }
 
-export function PlansModal({ mode, getBook, onJump, onClose }: PlansModalProps) {
+export function PlansModal({
+  mode,
+  getBook,
+  masteredIds,
+  onToggleMastered,
+  onJump,
+  onClose,
+}: PlansModalProps) {
   const [tab, setTab] = useState<'plans' | 'memory'>('plans');
   const [doneMap, setDoneMap] = useState<Record<string, boolean>>(() => {
     try {
@@ -66,8 +75,12 @@ export function PlansModal({ mode, getBook, onJump, onClose }: PlansModalProps) 
     : '...';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="w-full sm:max-w-xl h-[90dvh] sm:h-[82dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',
@@ -192,29 +205,41 @@ export function PlansModal({ mode, getBook, onJump, onClose }: PlansModalProps) 
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
               >
                 <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                  Card {cardIdx + 1} / {MEMORY_VERSES.length} · {isMl ? currentCard.refMl : currentCard.refEn}
+                  Card {cardIdx + 1} / {MEMORY_VERSES.length} · {isMl ? currentCard.refMl : currentCard.refEn} · {masteredIds.length}/{MEMORY_VERSES.length} Mastered
                 </div>
 
                 <p className={`${isMl ? 'font-ml-noto' : 'font-en-serif'} text-base sm:text-lg leading-relaxed py-4`}>
                   {revealed ? verseText : maskedText}
                 </p>
 
-                <div className="flex items-center justify-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     onClick={() => setRevealed((r) => !r)}
-                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-medium"
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
                   >
                     <Eye className="w-4 h-4" />
-                    {revealed ? 'Hide Words' : 'Reveal Full Verse'}
+                    {revealed ? 'Hide' : 'Reveal'}
+                  </button>
+                  <button
+                    onClick={() => onToggleMastered(currentCard.id)}
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium"
+                    style={{
+                      backgroundColor: masteredIds.includes(currentCard.id) ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                      borderColor: masteredIds.includes(currentCard.id) ? 'var(--accent)' : 'var(--border-subtle)',
+                      color: masteredIds.includes(currentCard.id) ? 'var(--accent)' : 'var(--text-primary)',
+                    }}
+                  >
+                    <Check className="w-4 h-4" />
+                    {masteredIds.includes(currentCard.id) ? 'Mastered' : 'Mark Mastered'}
                   </button>
                   <button
                     onClick={() => setCardIdx((i) => (i + 1) % MEMORY_VERSES.length)}
-                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs font-medium"
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white text-xs font-medium"
                     style={{ backgroundColor: 'var(--accent)' }}
                   >
                     <RotateCw className="w-4 h-4" />
-                    Next Verse
+                    Next
                   </button>
                 </div>
               </div>

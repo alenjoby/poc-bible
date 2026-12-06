@@ -82,8 +82,9 @@ export function StudyDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
+    <div onClick={onClose} className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
       <div
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md h-full border-l flex flex-col shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',

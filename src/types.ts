@@ -60,8 +60,15 @@ export interface ReaderSettings {
   fontSize: number; // 15..26
   lineHeight: number; // 1.5..2.1
   showSectionTitles: boolean;
+  showArt: boolean;
   narratorMl: string;
   narratorEn: string;
+}
+
+export interface DailyReminderSettings {
+  enabled: boolean;
+  time: string; // "HH:MM" 24h format
+  lastNotifiedDate: string;
 }
 
 export interface NoteItem {

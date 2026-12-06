@@ -1,4 +1,6 @@
 import {
+  ArrowUp,
+  Bell,
   Bookmark,
   BookMarked,
   BookOpen,
@@ -14,6 +16,7 @@ import {
   Languages,
   Link2,
   Maximize2,
+  Pause,
   Play,
   ScrollText,
   Search,
@@ -30,6 +33,7 @@ import { InstallBanner } from './components/InstallBanner';
 import { PlansModal } from './components/PlansModal';
 import { PrayerModeOverlay } from './components/PrayerModeOverlay';
 import { PrayersModal } from './components/PrayersModal';
+import { ReminderModal } from './components/ReminderModal';
 import { SearchModal } from './components/SearchModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SituationsModal } from './components/SituationsModal';
@@ -111,6 +115,10 @@ export function App() {
     audioResume,
     recordAudioResume,
     streak,
+    reminder,
+    setReminder,
+    masteredMemoryIds,
+    toggleMasteredMemory,
     offlineStatus,
     downloadAllForOffline,
     exportStudyData,
@@ -122,11 +130,13 @@ export function App() {
     const c = Number(p.get('ch'));
     const v = Number(p.get('v'));
     const lang = p.get('lang');
+    const action = p.get('action');
     return {
       bookId: b >= 1 && b <= 73 ? b : lastPos.bookId,
       chapter: c >= 1 ? c : lastPos.chapter,
       verse: v >= 1 ? v : null,
       lang: lang === 'ml' || lang === 'en' ? (lang as ReadingMode) : null,
+      action,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -148,10 +158,10 @@ export function App() {
   } | null>(null);
   const [comparedVerses, setComparedVerses] = useState<Set<number>>(new Set());
   const [showIntro, setShowIntro] = useState(false);
-  const [showArt, setShowArt] = useState(true);
   const [editingNote, setEditingNote] = useState('');
   const [noteModalVerse, setNoteModalVerse] = useState<Verse | null>(null);
   const [copiedToast, setCopiedToast] = useState(false);
+  const [scrolledDown, setScrolledDown] = useState(false);
 
   // Modals & Overlays
   const [showPicker, setShowPicker] = useState(false);
@@ -161,6 +171,7 @@ export function App() {
   const [showPrayers, setShowPrayers] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const [showSituations, setShowSituations] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [audioActiveVerse, setAudioActiveVerse] = useState<number | null>(null);
@@ -303,6 +314,7 @@ export function App() {
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
+      setScrolledDown(y > 480);
       if (y < 60) setChromeVisible(true);
       else if (y > lastScrollY.current + 14) setChromeVisible(false);
       else if (y < lastScrollY.current - 14) setChromeVisible(true);
@@ -312,13 +324,19 @@ export function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Auto-Scroll Teleprompter loop
+  // Auto-Scroll Teleprompter loop (stops automatically at bottom)
   useEffect(() => {
     if (autoScrollLevel === 0) return;
     const pxPerStep = autoScrollLevel === 1 ? 0.5 : autoScrollLevel === 2 ? 1.1 : 2.0;
     let rafId = 0;
     let accum = 0;
     const step = () => {
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      if (atBottom) {
+        setAutoScrollLevel(0);
+        return;
+      }
       accum += pxPerStep;
       if (accum >= 1) {
         const delta = Math.floor(accum);
@@ -331,14 +349,8 @@ export function App() {
     return () => window.cancelAnimationFrame(rafId);
   }, [autoScrollLevel]);
 
-  // Wake Lock toggle
-  const toggleWakeLock = async () => {
-    if (wakeLockActive) {
-      await wakeLockRef.current?.release().catch(() => {});
-      wakeLockRef.current = null;
-      setWakeLockActive(false);
-      return;
-    }
+  // Wake Lock toggle + visibility re-acquire
+  const requestScreenWakeLock = useCallback(async () => {
     try {
       const nav = navigator as Navigator & {
         wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
@@ -350,7 +362,79 @@ export function App() {
     } catch {
       setWakeLockActive(false);
     }
+  }, []);
+
+  const toggleWakeLock = async () => {
+    if (wakeLockActive) {
+      await wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+      setWakeLockActive(false);
+      return;
+    }
+    await requestScreenWakeLock();
   };
+
+  useEffect(() => {
+    if (!wakeLockActive) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void requestScreenWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [wakeLockActive, requestScreenWakeLock]);
+
+  // Send Today's Word Notification (via SW when available, fallback to Notification API)
+  const sendDailyNotification = useCallback(async (): Promise<boolean> => {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !dailyVerse) {
+      return false;
+    }
+    const title = isMl
+      ? `ഇന്നത്തെ വചനം · ${dailyVerse.bookMl} ${dailyVerse.chapter}:${dailyVerse.verse}`
+      : `Today's Word · ${dailyVerse.bookEn} ${dailyVerse.chapter}:${dailyVerse.verse}`;
+    const body = isMl ? dailyVerse.ml : dailyVerse.en;
+    const url = `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${settings.mode}`;
+
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: 'poc-bible-daily-word',
+          data: { url },
+        });
+        return true;
+      }
+      new Notification(title, { body, icon: '/icon-192.png' });
+      return true;
+    } catch {
+      return false;
+    }
+  }, [dailyVerse, isMl, settings.mode]);
+
+  // Check daily reminder schedule while app is open
+  useEffect(() => {
+    if (!reminder.enabled || !dailyVerse) return;
+    const checkReminder = () => {
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      if (reminder.lastNotifiedDate === today) return;
+      const [hh, mm] = reminder.time.split(':').map(Number);
+      const currentMins = now.getHours() * 60 + now.getMinutes();
+      const targetMins = (hh || 7) * 60 + (mm || 0);
+      if (currentMins >= targetMins) {
+        void sendDailyNotification().then((ok) => {
+          if (ok) setReminder((r) => ({ ...r, lastNotifiedDate: today }));
+        });
+      }
+    };
+    checkReminder();
+    const id = window.setInterval(checkReminder, 60_000);
+    return () => window.clearInterval(id);
+  }, [reminder, dailyVerse, sendDailyNotification, setReminder]);
 
   const navigateTo = useCallback(
     (bId: number, ch: number, verse?: number, clearReturn = true) => {
@@ -401,13 +485,84 @@ export function App() {
     window.setTimeout(() => setCopiedToast(false), 1800);
   };
 
-  const handleResumeAudio = () => {
+  const handleResumeAudio = useCallback(() => {
     if (!audioResume) return;
-    setLanguageMode(audioResume.mode);
+    setSettings((s) => ({ ...s, mode: audioResume.mode }));
     navigateTo(audioResume.bookId, audioResume.chapter, audioResume.verse);
     setAudioActiveVerse(audioResume.verse);
     setShowAudio(true);
     setAutoPlaySignal((s) => s + 1);
+  }, [audioResume, navigateTo, setSettings]);
+
+  // Handle PWA Home Screen shortcut actions (?action=daily|resume|prayers)
+  const shortcutHandledRef = useRef(false);
+  useEffect(() => {
+    if (shortcutHandledRef.current || !initialParams.action) return;
+    if (initialParams.action === 'prayers') {
+      shortcutHandledRef.current = true;
+      setShowPrayers(true);
+    } else if (initialParams.action === 'daily' && dailyVerse) {
+      shortcutHandledRef.current = true;
+      navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse);
+    } else if (initialParams.action === 'resume' && audioResume) {
+      shortcutHandledRef.current = true;
+      handleResumeAudio();
+    }
+  }, [initialParams.action, dailyVerse, audioResume, navigateTo, handleResumeAudio]);
+
+  // Global keyboard shortcuts (Escape stops auto-scroll / closes modals; Arrows switch chapters)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        if (autoScrollLevel > 0) setAutoScrollLevel(0);
+        setShowPicker(false);
+        setShowSearch(false);
+        setShowSettings(false);
+        setShowStudy(false);
+        setShowPrayers(false);
+        setShowPlans(false);
+        setShowSituations(false);
+        setShowReminder(false);
+        setCardVerse(null);
+        setPrayerMode(false);
+      } else if (
+        !showPicker &&
+        !showSearch &&
+        !showSettings &&
+        !showStudy &&
+        !showPrayers &&
+        !showPlans &&
+        !showSituations &&
+        !showReminder &&
+        !cardVerse &&
+        !prayerMode
+      ) {
+        if (e.key === 'ArrowLeft') goPrevChapter();
+        else if (e.key === 'ArrowRight') goNextChapter();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    autoScrollLevel,
+    showPicker,
+    showSearch,
+    showSettings,
+    showStudy,
+    showPrayers,
+    showPlans,
+    showSituations,
+    showReminder,
+    cardVerse,
+    prayerMode,
+    goPrevChapter,
+    goNextChapter,
+  ]);
+
+  const setShowArtInSettings = () => {
+    setSettings({ ...settings, showArt: !settings.showArt });
   };
 
   const mlFontClass = settings.mlFont === 'manjari' ? 'font-ml-manjari' : 'font-ml-noto';
@@ -658,24 +813,37 @@ export function App() {
             </button>
           </div>
           <button
-            onClick={() => setShowArt((v) => !v)}
+            onClick={() => setShowArtInSettings()}
             className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
             style={{
-              backgroundColor: showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: showArt ? 'var(--accent)' : 'var(--border-subtle)',
-              color: showArt ? 'var(--accent)' : 'var(--text-secondary)',
+              backgroundColor: settings.showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
+              borderColor: settings.showArt ? 'var(--accent)' : 'var(--border-subtle)',
+              color: settings.showArt ? 'var(--accent)' : 'var(--text-secondary)',
             }}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            {showArt ? 'Art ON' : 'Art OFF'}
+            {settings.showArt ? 'Art ON' : 'Art OFF'}
+          </button>
+          <button
+            onClick={() => setShowReminder(true)}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
+            style={{
+              backgroundColor: reminder.enabled ? 'var(--accent-soft)' : 'var(--bg-surface)',
+              borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
+              color: reminder.enabled ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+            title="Daily Verse Notifications & Lock Screen Info"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            {reminder.enabled ? 'Daily Alert ON' : 'Daily Alert'}
           </button>
         </div>
 
         {/* Tablet 2-Column Editorial Spread: Today's Word + Sacred Character Artwork */}
-        {((showDailyBanner && dailyVerse) || (showArt && currentMeta)) && (
+        {((showDailyBanner && dailyVerse) || (settings.showArt && currentMeta)) && (
           <div
             className={`mb-5 grid grid-cols-1 gap-4 ${
-              showDailyBanner && dailyVerse && showArt && currentMeta ? 'md:grid-cols-2' : ''
+              showDailyBanner && dailyVerse && settings.showArt && currentMeta ? 'md:grid-cols-2' : ''
             }`}
           >
             {showDailyBanner && dailyVerse && (
@@ -728,7 +896,7 @@ export function App() {
               </div>
             )}
 
-            {showArt && currentMeta && (
+            {settings.showArt && currentMeta && (
               <div
                 className="rounded-3xl overflow-hidden border relative h-40 sm:h-48 md:h-full md:min-h-[168px] shadow-sm"
                 style={{ borderColor: 'var(--border-subtle)' }}
@@ -1160,6 +1328,58 @@ export function App() {
       </main>
       </div>
 
+      {/* Floating Auto-Scroll Control Pill (always reachable without scrolling back to top!) */}
+      {autoScrollLevel > 0 && (
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold ${
+            showAudio ? 'bottom-32' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+          }`}
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            borderColor: 'var(--accent)',
+          }}
+        >
+          <ScrollText className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+          <span>Auto-Scroll</span>
+          <button
+            onClick={() =>
+              setAutoScrollLevel((l) => AUTO_SCROLL_SPEEDS[(AUTO_SCROLL_SPEEDS.indexOf(l) + 1) % 4] || 1)
+            }
+            className="px-2 py-0.5 rounded-full"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            title="Change speed"
+          >
+            {autoScrollLevel}x
+          </button>
+          <button
+            onClick={() => setAutoScrollLevel(0)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-white"
+            style={{ backgroundColor: 'var(--accent)' }}
+            title="Stop Auto-Scroll"
+          >
+            <Pause className="w-3 h-3" />
+            Stop
+          </button>
+        </div>
+      )}
+
+      {/* Floating Back-to-Top Button when scrolled down */}
+      {scrolledDown && autoScrollLevel === 0 && !showAudio && !returnOrigin && (
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 p-3 rounded-full border shadow-lg transition hover:opacity-90"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--accent)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          title="Scroll to top"
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+      )}
+
       {returnOrigin && !showAudio && (
         <button
           onClick={() => {
@@ -1331,8 +1551,19 @@ export function App() {
         <PlansModal
           mode={settings.mode}
           getBook={getBook}
+          masteredIds={masteredMemoryIds}
+          onToggleMastered={toggleMasteredMemory}
           onJump={(b, c, v) => navigateTo(b, c, v)}
           onClose={() => setShowPlans(false)}
+        />
+      )}
+
+      {showReminder && (
+        <ReminderModal
+          reminder={reminder}
+          onChange={setReminder}
+          onSendNow={sendDailyNotification}
+          onClose={() => setShowReminder(false)}
         />
       )}
 

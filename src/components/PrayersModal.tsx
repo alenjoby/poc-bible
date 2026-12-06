@@ -93,8 +93,15 @@ export function PrayersModal({ mode, narratorMl, narratorEn, onClose }: PrayersM
           : COMMON_PRAYERS[2].textEn;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4">
+    <div
+      onClick={() => {
+        audioRef.current?.pause();
+        onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="w-full sm:max-w-xl h-[92dvh] sm:h-[84dvh] rounded-t-3xl sm:rounded-3xl border flex flex-col overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',

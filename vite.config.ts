@@ -40,6 +40,26 @@ export default defineConfig({
         orientation: 'portrait-primary',
         scope: '/',
         start_url: '/',
+        shortcuts: [
+          {
+            name: "Today's Word",
+            short_name: 'Daily Word',
+            url: '/?action=daily',
+            icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Resume Audio',
+            short_name: 'Listen',
+            url: '/?action=resume',
+            icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Rosary & Prayers',
+            short_name: 'Prayers',
+            url: '/?action=prayers',
+            icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
         icons: [
           {
             src: '/icon-192.png',

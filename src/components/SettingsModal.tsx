@@ -18,8 +18,12 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
   const update = (patch: Partial<ReaderSettings>) => onChange({ ...settings, ...patch });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border overflow-hidden shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-canvas)',

@@ -4,6 +4,7 @@ import type {
   BookData,
   BookMeta,
   BookmarkItem,
+  DailyReminderSettings,
   HighlightColor,
   HistoryEntry,
   NoteItem,
@@ -23,6 +24,8 @@ const STORAGE_KEYS = {
   streak: 'poc_bible_streak_v1',
   audioResume: 'poc_bible_audio_resume_v1',
   offlineDone: 'poc_bible_offline_73_done_v2',
+  reminder: 'poc_bible_reminder_v1',
+  masteredMemory: 'poc_bible_mastered_memory_v1',
 };
 
 const DEFAULT_SETTINGS: ReaderSettings = {
@@ -32,8 +35,15 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize: 18,
   lineHeight: 1.75,
   showSectionTitles: true,
+  showArt: true,
   narratorMl: 'ml-IN-SobhanaNeural',
   narratorEn: 'en-US-AriaNeural',
+};
+
+const DEFAULT_REMINDER: DailyReminderSettings = {
+  enabled: false,
+  time: '07:00',
+  lastNotifiedDate: '',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -81,6 +91,12 @@ export function useBibleStore() {
   );
   const [streak, setStreak] = useState<{ count: number; lastDate: string }>(() =>
     loadJson(STORAGE_KEYS.streak, { count: 1, lastDate: new Date().toISOString().slice(0, 10) })
+  );
+  const [reminder, setReminder] = useState<DailyReminderSettings>(() =>
+    loadJson(STORAGE_KEYS.reminder, DEFAULT_REMINDER)
+  );
+  const [masteredMemoryIds, setMasteredMemoryIds] = useState<string[]>(() =>
+    loadJson(STORAGE_KEYS.masteredMemory, [])
   );
   const [offlineStatus, setOfflineStatus] = useState<{
     done: number;
@@ -134,6 +150,14 @@ export function useBibleStore() {
       localStorage.setItem(STORAGE_KEYS.audioResume, JSON.stringify(audioResume));
     }
   }, [audioResume]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.reminder, JSON.stringify(reminder));
+  }, [reminder]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.masteredMemory, JSON.stringify(masteredMemoryIds));
+  }, [masteredMemoryIds]);
 
   // Update daily reading streak
   useEffect(() => {
@@ -279,6 +303,12 @@ export function useBibleStore() {
     []
   );
 
+  const toggleMasteredMemory = useCallback((id: string) => {
+    setMasteredMemoryIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }, []);
+
   const exportStudyData = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -286,6 +316,7 @@ export function useBibleStore() {
       phraseHighlights,
       notes,
       bookmarks,
+      masteredMemoryIds,
       settings,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -295,7 +326,7 @@ export function useBibleStore() {
     a.download = `poc-bible-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [highlights, phraseHighlights, notes, bookmarks, settings]);
+  }, [highlights, phraseHighlights, notes, bookmarks, masteredMemoryIds, settings]);
 
   return {
     books,
@@ -319,6 +350,10 @@ export function useBibleStore() {
     audioResume,
     recordAudioResume,
     streak,
+    reminder,
+    setReminder,
+    masteredMemoryIds,
+    toggleMasteredMemory,
     offlineStatus,
     downloadAllForOffline,
     exportStudyData,
