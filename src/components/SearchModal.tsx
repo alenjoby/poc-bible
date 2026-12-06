@@ -1,7 +1,13 @@
-import { ArrowRight, Loader2, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Loader2, Search, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookData, BookMeta } from '../types';
-import { malayalamToManglish, normalizePhonetic, parseReference } from '../utils/manglish';
+import {
+  cleanMalayalamChillus,
+  findMatchingBooks,
+  malayalamToManglish,
+  normalizePhonetic,
+  parseReference,
+} from '../utils/manglish';
 
 interface SearchResult {
   bookId: number;
@@ -9,8 +15,9 @@ interface SearchResult {
   mlName: string;
   chapter: number;
   verse: number;
-  ml: string;
-  en: string;
+  text: string;
+  secondaryText?: string;
+  score: number;
 }
 
 interface SearchModalProps {
@@ -29,14 +36,18 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
   const [results, setResults] = useState<SearchResult[]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
-  const quickRef = useMemo(() => parseReference(query, books), [query, books]);
+  const quickRef = useMemo(() => parseReference(query, books, mode), [query, books, mode]);
   const quickRefBook = useMemo(
     () => (quickRef ? books.find((b) => b.id === quickRef.bookId) : null),
     [quickRef, books]
   );
+  const matchingBooks = useMemo(() => {
+    if (quickRef || query.trim().length < 2) return [];
+    return findMatchingBooks(query, books).slice(0, 5);
+  }, [query, books, quickRef]);
 
   useEffect(() => {
-    const q = query.trim();
+    const q = cleanMalayalamChillus(query).trim();
     if (q.length < 3 || quickRef) {
       setResults([]);
       setSearching(false);
@@ -55,8 +66,20 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
 
       const qLower = q.toLowerCase();
       const qPhonetic = normalizePhonetic(q);
+      const qWords = qPhonetic.split(' ').filter((w) => w.length >= 2);
       const isAscii = /^[\x00-\x7F]+$/.test(q);
+      const isExactBookQuery = matchingBooks.some(
+        (b) =>
+          b.enName.toLowerCase() === qLower ||
+          cleanMalayalamChillus(b.mlName).toLowerCase() === qLower
+      );
       const matches: SearchResult[] = [];
+
+      // If user typed a pure book name like "Luke", don't flood with noisy Manglish substrings
+      if (isExactBookQuery && qWords.length <= 1) {
+        setSearching(false);
+        return;
+      }
 
       for (let i = 0; i < books.length; i++) {
         if (ctrl.signal.aborted) return;
@@ -65,52 +88,83 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
           const book = await getBook(meta.id);
           if (ctrl.signal.aborted) return;
 
-          const searchChapters = mode === 'ml' ? book.mlChapters : book.enChapters;
-          for (const ch of searchChapters) {
-            for (const v of ch.verses) {
-              let hit =
-                mode === 'en'
-                  ? v.text.toLowerCase().includes(qLower)
-                  : v.text.includes(q);
+          const primaryChs = mode === 'ml' ? book.mlChapters : book.enChapters;
+          const secondaryChs = mode === 'ml' ? book.enChapters : book.mlChapters;
 
-              if (!hit && mode === 'ml' && manglishEnabled && isAscii && qPhonetic.length >= 3) {
-                const manglishText = normalizePhonetic(malayalamToManglish(v.text));
-                if (manglishText.includes(qPhonetic)) hit = true;
+          for (const ch of primaryChs) {
+            const secCh = secondaryChs.find((c) => c.chapter === ch.chapter);
+
+            for (let vIdx = 0; vIdx < ch.verses.length; vIdx++) {
+              const v = ch.verses[vIdx];
+              const cleanPrimary = cleanMalayalamChillus(v.text);
+              const secVerse = secCh?.verses.find((x) => x.v === v.v)?.text ?? '';
+              let score = 0;
+
+              if (mode === 'en') {
+                const lower = v.text.toLowerCase();
+                if (new RegExp(`\\b${qLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower)) {
+                  score = 100;
+                } else if (lower.includes(qLower)) {
+                  score = 60;
+                }
+              } else {
+                // Malayalam mode: check Malayalam exact, English keyword fallback, AND whole-word Manglish
+                if (cleanPrimary.includes(q)) {
+                  score = 100;
+                } else if (isAscii && secVerse) {
+                  const enLower = secVerse.toLowerCase();
+                  if (new RegExp(`\\b${qLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(enLower)) {
+                    score = 90;
+                  } else if (enLower.includes(qLower)) {
+                    score = 55;
+                  }
+                }
+
+                if (score === 0 && manglishEnabled && isAscii && qPhonetic.length >= 3) {
+                  const manglishText = normalizePhonetic(malayalamToManglish(cleanPrimary));
+                  const words = manglishText.split(' ');
+                  const exactWord = qWords.every((qw) => words.some((w) => w === qw));
+                  const prefixWord = !exactWord && qWords.every((qw) => words.some((w) => w.startsWith(qw)));
+                  if (exactWord) score = 85;
+                  else if (prefixWord && qPhonetic.length >= 4) score = 65;
+                }
               }
 
-              if (hit) {
+              if (score > 0) {
                 matches.push({
                   bookId: meta.id,
                   enName: meta.enName,
                   mlName: meta.mlName,
                   chapter: ch.chapter,
                   verse: v.v,
-                  ml: mode === 'ml' ? v.text : '',
-                  en: mode === 'en' ? v.text : '',
+                  text: v.text,
+                  secondaryText: score >= 55 && isAscii && mode === 'ml' && !cleanPrimary.includes(q) && secVerse.toLowerCase().includes(qLower) ? secVerse : undefined,
+                  score,
                 });
-                if (matches.length >= 60) break;
+                if (matches.length >= 80) break;
               }
             }
-            if (matches.length >= 60) break;
+            if (matches.length >= 80) break;
           }
+
           setScannedBooks(i + 1);
-          if (matches.length > 0 && (i % 5 === 0 || matches.length >= 60)) {
-            setResults([...matches]);
+          if (matches.length > 0 && (i % 6 === 0 || matches.length >= 80)) {
+            setResults([...matches].sort((a, b) => b.score - a.score).slice(0, 50));
           }
-          if (matches.length >= 60) break;
+          if (matches.length >= 80) break;
         } catch {
           // skip failed book
         }
       }
 
       if (!ctrl.signal.aborted) {
-        setResults([...matches]);
+        setResults([...matches].sort((a, b) => b.score - a.score).slice(0, 50));
         setSearching(false);
       }
-    }, 320);
+    }, 280);
 
     return () => window.clearTimeout(timer);
-  }, [query, books, getBook, manglishEnabled, quickRef]);
+  }, [query, books, mode, getBook, manglishEnabled, quickRef, matchingBooks]);
 
   useEffect(() => {
     return () => abortRef.current?.abort();
@@ -142,7 +196,7 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder='Search "Jn 3:16", "shepherd", "ഇടയൻ", or "idayan"...'
+                placeholder='Search "Luke", "Jn 3:16", "shepherd", "ഇടയൻ", or "idayan"...'
                 className="w-full bg-transparent text-sm outline-none"
                 autoFocus
               />
@@ -172,10 +226,10 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
             </button>
             <span style={{ color: 'var(--text-muted)' }}>
               {searching
-                ? `Scanning ${scannedBooks}/${books.length} books…`
+                ? `Scanning ${scannedBooks}/${books.length} books...`
                 : results.length > 0
-                  ? `${results.length}${results.length >= 60 ? '+' : ''} matches`
-                  : 'Try "ps 23", "sneham", or "grace"'}
+                  ? `${results.length} matches`
+                  : 'Try "Luke 2", "idayan", "sneham", or "peace"'}
             </span>
           </div>
         </div>
@@ -199,7 +253,7 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
                   Quick Jump Reference
                 </div>
                 <div className="font-semibold text-base mt-0.5">
-                  {quickRefBook.mlName} · {quickRefBook.enName} {quickRef.chapter}
+                  {mode === 'ml' ? quickRefBook.mlName : quickRefBook.enName} {quickRef.chapter}
                   {quickRef.verse ? `:${quickRef.verse}` : ''}
                 </div>
               </div>
@@ -207,16 +261,49 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
             </button>
           )}
 
-          {searching && results.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-12 gap-2" style={{ color: 'var(--text-muted)' }}>
-              <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent)' }} />
-              <p className="text-sm">Searching across 73 books…</p>
+          {/* Direct Book Matches (fixes searching "Luke", "Psalms", "John", etc.) */}
+          {matchingBooks.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                Matching Books
+              </div>
+              {matchingBooks.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => {
+                    onJump(b.id, 1);
+                    onClose();
+                  }}
+                  className="w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent)' }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                    <div>
+                      <div className="font-semibold text-sm">
+                        {mode === 'ml' ? b.mlName : b.enName}
+                      </div>
+                      <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        Open Chapter 1 ({mode === 'ml' ? b.chaptersMl : b.chaptersEn} chapters)
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                </button>
+              ))}
             </div>
           )}
 
-          {!searching && query.trim().length >= 3 && !quickRef && results.length === 0 && (
+          {searching && results.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12 gap-2" style={{ color: 'var(--text-muted)' }}>
+              <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent)' }} />
+              <p className="text-sm">Searching across 73 books...</p>
+            </div>
+          )}
+
+          {!searching && query.trim().length >= 3 && !quickRef && matchingBooks.length === 0 && results.length === 0 && (
             <div className="text-center py-12 text-sm" style={{ color: 'var(--text-muted)' }}>
-              No verses matched "{query}". Try another keyword or reference.
+              No verses matched "{query}". Try another keyword, Manglish word, or reference.
             </div>
           )}
 
@@ -236,10 +323,12 @@ export function SearchModal({ books, mode, getBook, onJump, onClose }: SearchMod
               <div className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
                 {mode === 'ml' ? r.mlName : r.enName} {r.chapter}:{r.verse}
               </div>
-              {r.ml && <p className="font-ml-noto text-sm leading-relaxed">{r.ml}</p>}
-              {r.en && (
-                <p className="font-en-serif text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  {r.en}
+              <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-sm leading-relaxed`}>
+                {r.text}
+              </p>
+              {r.secondaryText && (
+                <p className="font-en-serif text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Matched in English: {r.secondaryText}
                 </p>
               )}
             </button>
