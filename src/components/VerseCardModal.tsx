@@ -68,6 +68,7 @@ export function VerseCardModal({
   const [ratio, setRatio] = useState<(typeof RATIOS)[number]>(RATIOS[0]);
   const [langMode, setLangMode] = useState<ReadingMode>(defaultMode);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
 
   const deepLink = `${window.location.origin}/?book=${bookId}&ch=${chapter}&v=${verseNum}&lang=${langMode}`;
 
@@ -175,38 +176,58 @@ export function VerseCardModal({
     a.click();
   };
 
-  const handleNativeShare = async () => {
+  const getCanvasBlob = (): Promise<Blob | null> => {
     const canvas = canvasRef.current;
-    if (!canvas || !navigator.share) {
-      handleDownload();
-      return;
-    }
-    canvas.toBlob(async (blob) => {
-      if (!blob) return;
-      const file = new File([blob], 'poc-bible-verse.png', { type: 'image/png' });
-      const text =
-        langMode === 'ml'
-          ? `${mlText}\n- ${bookMl} ${chapter}:${verseNum}\n${deepLink}`
-          : `"${enText}"\n- ${bookEn} ${chapter}:${verseNum}\n${deepLink}`;
-      try {
-        await navigator.share({
-          title: `${bookEn} ${chapter}:${verseNum}`,
-          text,
-          files: [file],
-        });
-      } catch {
-        handleDownload();
-      }
-    });
+    if (!canvas) return Promise.resolve(null);
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
   };
 
-  const handleWhatsAppShare = () => {
-    const text =
-      langMode === 'ml'
-        ? `${mlText}\n\n${bookMl} ${chapter}:${verseNum}\n${deepLink}`
-        : `"${enText}"\n\n${bookEn} ${chapter}:${verseNum}\n${deepLink}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  const shareImageFile = async (fallbackToWhatsAppWeb = false) => {
+    const blob = await getCanvasBlob();
+    if (!blob) return;
+
+    const fileName = `${bookEn.replace(/\s+/g, '-')}-${chapter}-${verseNum}.png`;
+    const file = new File([blob], fileName, { type: 'image/png' });
+
+    // 1. Mobile / supported browsers: share the actual PNG image file directly
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `${bookEn} ${chapter}:${verseNum}`,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+
+    // 2. Desktop fallback: copy PNG to clipboard + download PNG so user can paste straight into WhatsApp Web / IG
+    let copiedImg = false;
+    try {
+      if (navigator.clipboard && 'ClipboardItem' in window) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        copiedImg = true;
+      }
+    } catch {
+      // clipboard image write not supported
+    }
+
+    handleDownload();
+    setShareStatus(
+      copiedImg
+        ? 'Image copied & downloaded! Paste (Ctrl+V) in WhatsApp / IG.'
+        : 'Image saved! Attach the downloaded PNG in WhatsApp / IG.'
+    );
+    window.setTimeout(() => setShareStatus(''), 4000);
+
+    if (fallbackToWhatsAppWeb && !copiedImg) {
+      window.open('https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
+    }
   };
+
+  const handleNativeShare = () => void shareImageFile(false);
+  const handleWhatsAppShare = () => void shareImageFile(true);
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(deepLink);
@@ -350,39 +371,49 @@ export function VerseCardModal({
         </div>
 
         {/* Share Actions */}
-        <div className="p-3 sm:p-4 border-t grid grid-cols-2 gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
-          <button
-            onClick={handleNativeShare}
-            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-white text-xs font-semibold transition hover:opacity-90"
-            style={{ backgroundColor: 'var(--accent)' }}
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            IG / Apps Share
-          </button>
-          <button
-            onClick={handleWhatsAppShare}
-            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-white text-xs font-semibold transition hover:opacity-90"
-            style={{ backgroundColor: '#1F7A4C' }}
-          >
-            <MessageCircle className="w-3.5 h-3.5" />
-            WhatsApp
-          </button>
-          <button
-            onClick={handleDownload}
-            className="flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-medium transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            <Download className="w-3.5 h-3.5" />
-            Save PNG
-          </button>
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-medium transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-            {copiedLink ? 'Link Copied' : 'Copy Link'}
-          </button>
+        <div className="p-3 sm:p-4 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+          {shareStatus && (
+            <div
+              className="text-[11px] font-medium text-center px-2.5 py-1.5 rounded-lg"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              {shareStatus}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={handleNativeShare}
+              className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-white text-xs font-semibold transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--accent)' }}
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Share Image
+            </button>
+            <button
+              onClick={handleWhatsAppShare}
+              className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-white text-xs font-semibold transition hover:opacity-90"
+              style={{ backgroundColor: '#1F7A4C' }}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              WhatsApp Image
+            </button>
+            <button
+              onClick={handleDownload}
+              className="flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-medium transition hover:opacity-85"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Save PNG
+            </button>
+            <button
+              onClick={handleCopyLink}
+              className="flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-medium transition hover:opacity-85"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            >
+              {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+              {copiedLink ? 'Link Copied' : 'Copy Link'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
