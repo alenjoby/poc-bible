@@ -406,7 +406,7 @@ export function App() {
 
   return (
     <div
-      className={`min-h-[100dvh] transition-colors duration-200 overflow-x-hidden ${
+      className={`min-h-[100dvh] transition-colors duration-200 overflow-x-clip ${
         showAudio ? 'pb-32' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
       }`}
       onTouchStart={(e) => {
