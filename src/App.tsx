@@ -229,6 +229,9 @@ export function App() {
   const phraseAnimTimerRef = useRef<number | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
+  const isMarkerDraggingRef = useRef(false);
+  const markerAnchorIdxRef = useRef<number | null>(null);
+  const markerDraggedMovedRef = useRef(false);
   const triggerHighlightAnim = useCallback((k: string) => {
     setJustHighlightedKey(null);
     if (hlAnimTimerRef.current) window.clearTimeout(hlAnimTimerRef.current);
@@ -1668,7 +1671,58 @@ export function App() {
                         style={{ fontSize: `${settings.fontSize}px`, lineHeight: settings.lineHeight }}
                       >
                         {isMarkerActive && wordTokens ? (
-                          <p className={`${isMl ? mlFontClass : 'font-en-serif'} verse-no-os-select`}>
+                          <p
+                            className={`${isMl ? mlFontClass : 'font-en-serif'} verse-no-os-select cursor-text`}
+                            style={{ touchAction: 'none' }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              const target = (e.target as HTMLElement | null)?.closest?.('[data-word-idx]') as HTMLElement | null;
+                              const idxStr = target?.dataset?.wordIdx;
+                              if (idxStr === undefined) return;
+                              const idx = Number(idxStr);
+                              if (!Number.isFinite(idx)) return;
+                              isMarkerDraggingRef.current = true;
+                              markerAnchorIdxRef.current = idx;
+                              markerDraggedMovedRef.current = false;
+                              try {
+                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                              } catch {
+                                // Ignore pointer capture errors
+                              }
+                              const nextRange: [number, number] = [idx, idx];
+                              setMarkerRange(nextRange);
+                              setSelectedPhrase(wordTokens[idx]?.trim() || '');
+                            }}
+                            onPointerMove={(e) => {
+                              if (!isMarkerDraggingRef.current || markerAnchorIdxRef.current === null) return;
+                              const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+                              const wordEl = el?.closest?.(`[data-marker-verse="${v.v}"][data-word-idx]`) as HTMLElement | null;
+                              if (!wordEl) return;
+                              const hitIdx = Number(wordEl.dataset.wordIdx);
+                              if (!Number.isFinite(hitIdx)) return;
+                              const anchor = markerAnchorIdxRef.current;
+                              if (hitIdx !== anchor) markerDraggedMovedRef.current = true;
+                              const start = Math.min(anchor, hitIdx);
+                              const end = Math.max(anchor, hitIdx);
+                              setMarkerRange((prev) => (prev && prev[0] === start && prev[1] === end ? prev : [start, end]));
+                              const phrase = wordTokens.slice(start, end + 1).join('').trim();
+                              setSelectedPhrase(phrase);
+                            }}
+                            onPointerUp={(e) => {
+                              if (!isMarkerDraggingRef.current) return;
+                              isMarkerDraggingRef.current = false;
+                              try {
+                                if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                                  e.currentTarget.releasePointerCapture(e.pointerId);
+                                }
+                              } catch {
+                                // Ignore
+                              }
+                            }}
+                            onPointerCancel={() => {
+                              isMarkerDraggingRef.current = false;
+                            }}
+                          >
                             {wordTokens.map((tok, tIdx) => {
                               if (/^\s+$/.test(tok)) return <Fragment key={tIdx}>{tok}</Fragment>;
                               const inRange =
@@ -1678,8 +1732,14 @@ export function App() {
                               return (
                                 <span
                                   key={tIdx}
+                                  data-marker-verse={v.v}
+                                  data-word-idx={tIdx}
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    if (markerDraggedMovedRef.current) {
+                                      markerDraggedMovedRef.current = false;
+                                      return;
+                                    }
                                     let nextRange: [number, number];
                                     if (!markerRange || markerRange[0] !== markerRange[1]) {
                                       nextRange = [tIdx, tIdx];
@@ -1696,7 +1756,7 @@ export function App() {
                                       .trim();
                                     setSelectedPhrase(phrase);
                                   }}
-                                  className="inline-block rounded px-0.5 transition"
+                                  className="inline-block rounded px-0.5 transition-colors select-none"
                                   style={{
                                     backgroundColor: inRange ? 'var(--accent-soft)' : 'transparent',
                                     color: inRange ? 'var(--accent)' : 'inherit',
@@ -1892,7 +1952,7 @@ export function App() {
                   </span>
                 ) : markerVerseNum === v.v ? (
                   <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                    Tap start &amp; end words
+                    Swipe across words to highlight
                   </span>
                 ) : null}
               </div>
