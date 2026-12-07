@@ -4,6 +4,7 @@ import {
   Bookmark,
   BookMarked,
   BookOpen,
+  Calendar,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -26,6 +27,7 @@ import {
   Sparkles,
   StickyNote,
   Sun,
+  Trash2,
   Type,
   X,
 } from 'lucide-react';
@@ -43,6 +45,7 @@ import {
 } from './components/BlushJournalSvgs';
 import { BookPickerModal } from './components/BookPickerModal';
 import { InstallBanner } from './components/InstallBanner';
+import { MassReadingsModal } from './components/MassReadingsModal';
 import {
   MatchaBibleLogoSvg,
   MatchaBookmarkRibbonSvg,
@@ -91,14 +94,15 @@ function renderVerseWithPhrases(
   text: string,
   phrases: PhraseHighlight[],
   animateSweep = false,
-  theme?: ThemeId
+  theme?: ThemeId,
+  onMarkClick?: (ph: PhraseHighlight) => void
 ) {
   if (phrases.length === 0) return text;
-  let segments: { text: string; color?: HighlightColor }[] = [{ text }];
+  let segments: { text: string; phraseObj?: PhraseHighlight }[] = [{ text }];
   for (const ph of phrases) {
-    const next: { text: string; color?: HighlightColor }[] = [];
+    const next: { text: string; phraseObj?: PhraseHighlight }[] = [];
     for (const seg of segments) {
-      if (seg.color || !ph.phrase) {
+      if (seg.phraseObj || !ph.phrase) {
         next.push(seg);
         continue;
       }
@@ -107,7 +111,7 @@ function renderVerseWithPhrases(
         next.push(seg);
       } else {
         if (idx > 0) next.push({ text: seg.text.slice(0, idx) });
-        next.push({ text: ph.phrase, color: ph.color });
+        next.push({ text: ph.phrase, phraseObj: ph });
         const rest = seg.text.slice(idx + ph.phrase.length);
         if (rest) next.push({ text: rest });
       }
@@ -127,22 +131,31 @@ function renderVerseWithPhrases(
     sky: 'rgba(146, 178, 198, 0.44)',
   };
   return segments.map((s, i) => {
-    if (!s.color) return <Fragment key={i}>{s.text}</Fragment>;
+    if (!s.phraseObj) return <Fragment key={i}>{s.text}</Fragment>;
+    const ph = s.phraseObj;
     const inkColor =
       theme === 'blush'
-        ? blushInk[s.color]
+        ? blushInk[ph.color]
         : theme === 'matcha'
-          ? matchaInk[s.color]
-          : `var(--hl-${s.color})`;
+          ? matchaInk[ph.color]
+          : `var(--hl-${ph.color})`;
     return (
       <mark
         key={i}
-        className={`phrase-hl-mark ${animateSweep ? 'phrase-hl-sweep' : ''}`}
+        onClick={(e) => {
+          if (!onMarkClick) return;
+          e.stopPropagation();
+          onMarkClick(ph);
+        }}
+        className={`phrase-hl-mark ${animateSweep ? 'phrase-hl-sweep' : ''} ${
+          onMarkClick ? 'cursor-pointer hover:brightness-95' : ''
+        }`}
         style={{
           backgroundImage: `linear-gradient(120deg, ${inkColor}, ${inkColor})`,
           backgroundColor: 'transparent',
           color: 'inherit',
         }}
+        title={onMarkClick ? 'Tap to recolor or erase highlight' : undefined}
       >
         {s.text}
       </mark>
@@ -163,6 +176,7 @@ export function App() {
     phraseHighlights,
     addPhraseHighlight,
     removePhraseHighlight,
+    updatePhraseHighlightColor,
     notes,
     saveNote,
     bookmarks,
@@ -223,6 +237,7 @@ export function App() {
   const [selectedPhrase, setSelectedPhrase] = useState('');
   const [markerVerseNum, setMarkerVerseNum] = useState<number | null>(null);
   const [markerRange, setMarkerRange] = useState<[number, number] | null>(null);
+  const [editingPhrase, setEditingPhrase] = useState<PhraseHighlight | null>(null);
   const [justHighlightedKey, setJustHighlightedKey] = useState<string | null>(null);
   const [justMarkedPhraseKey, setJustMarkedPhraseKey] = useState<string | null>(null);
   const hlAnimTimerRef = useRef<number | null>(null);
@@ -270,6 +285,7 @@ export function App() {
   const [showPrayers, setShowPrayers] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const [showSituations, setShowSituations] = useState(false);
+  const [showMassReadings, setShowMassReadings] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
@@ -315,6 +331,7 @@ export function App() {
       showStudy ||
       showPrayers ||
       showPlans ||
+      showMassReadings ||
       showSituations ||
       showReminder ||
       noteModalVerse ||
@@ -408,6 +425,7 @@ export function App() {
     setLoadingBook(true);
     setSelectedVerse(null);
     setSelectedPhrase('');
+    setEditingPhrase(null);
     setMarkerVerseNum(null);
     setMarkerRange(null);
     setComparedVerses(new Set());
@@ -1082,6 +1100,14 @@ export function App() {
           <div className="flex items-center gap-1.5 sm:gap-2 pb-1">
             <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent_100%)]">
               <button
+                onClick={() => setShowMassReadings(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <Calendar className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                {isMl ? 'കുർബാന' : 'Mass'}
+              </button>
+              <button
                 onClick={() => setShowSituations(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
                 style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
@@ -1598,6 +1624,7 @@ export function App() {
                       if (isMarkerActive) return;
                       setMarkerVerseNum(null);
                       setMarkerRange(null);
+                      setEditingPhrase(null);
                       setSelectedPhrase('');
                       setSelectedVerse((cur) => (cur?.v === v.v ? null : v));
                     }}
@@ -1775,7 +1802,14 @@ export function App() {
                               v.text,
                               versePhrases,
                               justMarkedPhraseKey === key,
-                              settings.theme
+                              settings.theme,
+                              (ph) => {
+                                setEditingPhrase(ph);
+                                setSelectedVerse(v);
+                                setMarkerVerseNum(null);
+                                setMarkerRange(null);
+                                setSelectedPhrase('');
+                              }
                             )}
                           </p>
                         ) : (
@@ -1784,7 +1818,14 @@ export function App() {
                               v.text,
                               versePhrases,
                               justMarkedPhraseKey === key,
-                              settings.theme
+                              settings.theme,
+                              (ph) => {
+                                setEditingPhrase(ph);
+                                setSelectedVerse(v);
+                                setMarkerVerseNum(null);
+                                setMarkerRange(null);
+                                setSelectedPhrase('');
+                              }
                             )}
                           </p>
                         )}
@@ -1943,10 +1984,18 @@ export function App() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-bold truncate" style={{ color: 'var(--accent)' }}>
-                  {markerVerseNum === v.v ? 'Marker · ' : ''}
+                  {editingPhrase
+                    ? 'Edit Mark · '
+                    : markerVerseNum === v.v
+                      ? 'Marker · '
+                      : ''}
                   {isMl ? currentMeta.mlName : currentMeta.enName} {chapterNum}:{v.v}
                 </span>
-                {selectedPhrase ? (
+                {editingPhrase ? (
+                  <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    "{editingPhrase.phrase.slice(0, 24)}{editingPhrase.phrase.length > 24 ? '...' : ''}"
+                  </span>
+                ) : selectedPhrase ? (
                   <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                     "{selectedPhrase.slice(0, 26)}{selectedPhrase.length > 26 ? '...' : ''}"
                   </span>
@@ -1971,14 +2020,20 @@ export function App() {
                     sky: '#92B2C6',
                   };
                   const dotColor = isBlush ? pastelMap[opt.id] : isMatcha ? matchaMap[opt.id] : opt.bg;
-                  const isMarkerMode = markerVerseNum === v.v;
-                  const isActiveDot = !isMarkerMode && !selectedPhrase && hl === opt.id;
+                  const isMarkerMode = markerVerseNum === v.v || Boolean(editingPhrase);
+                  const isActiveDot = editingPhrase
+                    ? editingPhrase.color === opt.id
+                    : !isMarkerMode && !selectedPhrase && hl === opt.id;
                   return (
                     <button
                       key={opt.id}
                       onClick={() => {
                         navigator.vibrate?.(10);
-                        if (selectedPhrase) {
+                        if (editingPhrase) {
+                          updatePhraseHighlightColor(editingPhrase.id, opt.id);
+                          triggerPhraseAnim(key);
+                          setEditingPhrase(null);
+                        } else if (selectedPhrase) {
                           addPhraseHighlight(bookId, chapterNum, v.v, selectedPhrase, opt.id, settings.mode);
                           triggerPhraseAnim(key);
                           setSelectedPhrase('');
@@ -1990,7 +2045,7 @@ export function App() {
                           if (nextColor) triggerHighlightAnim(key);
                         }
                       }}
-                      disabled={isMarkerMode && !selectedPhrase}
+                      disabled={markerVerseNum === v.v && !selectedPhrase && !editingPhrase}
                       className={`${
                         isMarkerMode
                           ? 'w-9 h-7 rounded-lg flex items-center justify-center'
@@ -2012,10 +2067,30 @@ export function App() {
                     </button>
                   );
                 })}
+                {editingPhrase && (
+                  <button
+                    onClick={() => {
+                      removePhraseHighlight(editingPhrase.id);
+                      setEditingPhrase(null);
+                    }}
+                    className="h-7 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 hover:opacity-85"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: '#DC2626',
+                    }}
+                    aria-label="Erase highlighted phrase"
+                    title="Erase this phrase highlight"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    Erase
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setSelectedVerse(null);
                     setSelectedPhrase('');
+                    setEditingPhrase(null);
                     setMarkerVerseNum(null);
                     setMarkerRange(null);
                   }}
@@ -2448,6 +2523,25 @@ export function App() {
           onExportBackup={exportStudyData}
           onImportBackup={importStudyData}
           onClose={() => setShowStudy(false)}
+        />
+      )}
+
+      {showMassReadings && (
+        <MassReadingsModal
+          mode={settings.mode}
+          theme={settings.theme}
+          books={books}
+          streakCount={streak.count}
+          graceSaved={streak.graceSaved}
+          onOpenReading={(b, c, v, autoListen) => {
+            navigateTo(b, c, v);
+            if (autoListen) {
+              setAudioActiveVerse(v);
+              setShowAudio(true);
+              setAutoPlaySignal((s) => s + 1);
+            }
+          }}
+          onClose={() => setShowMassReadings(false)}
         />
       )}
 

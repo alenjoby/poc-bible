@@ -108,8 +108,8 @@ export function useBibleStore() {
   const [audioResume, setAudioResume] = useState<AudioResumeState | null>(() =>
     loadJson(STORAGE_KEYS.audioResume, null)
   );
-  const [streak, setStreak] = useState<{ count: number; lastDate: string }>(() =>
-    loadJson(STORAGE_KEYS.streak, { count: 1, lastDate: new Date().toISOString().slice(0, 10) })
+  const [streak, setStreak] = useState<{ count: number; lastDate: string; graceUsedDate?: string; graceSaved?: boolean }>(() =>
+    loadJson(STORAGE_KEYS.streak, { count: 1, lastDate: getLocalDateKey() })
   );
   const [reminder, setReminder] = useState<DailyReminderSettings>(() => {
     const loaded = loadJson(STORAGE_KEYS.reminder, DEFAULT_REMINDER);
@@ -201,14 +201,30 @@ export function useBibleStore() {
     }
   }, [bookJourney]);
 
-  // Update daily reading streak
+  // Update daily reading streak (with automatic 1-day Grace Day protection!)
   useEffect(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateKey();
     if (streak.lastDate === today) return;
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const yesterday = getLocalDateKey(new Date(Date.now() - 86400000));
+    const twoDaysAgo = getLocalDateKey(new Date(Date.now() - 2 * 86400000));
+
+    let nextCount = 1;
+    let nextGraceUsed = streak.graceUsedDate;
+    let graceSaved = false;
+
+    if (streak.lastDate === yesterday) {
+      nextCount = streak.count + 1;
+    } else if (streak.lastDate === twoDaysAgo && streak.graceUsedDate !== yesterday) {
+      nextCount = streak.count + 1;
+      nextGraceUsed = yesterday;
+      graceSaved = true;
+    }
+
     const next = {
-      count: streak.lastDate === yesterday ? streak.count + 1 : 1,
+      count: nextCount,
       lastDate: today,
+      graceUsedDate: nextGraceUsed,
+      graceSaved,
     };
     setStreak(next);
     localStorage.setItem(STORAGE_KEYS.streak, JSON.stringify(next));
@@ -357,6 +373,12 @@ export function useBibleStore() {
 
   const removePhraseHighlight = useCallback((id: string) => {
     setPhraseHighlights((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const updatePhraseHighlightColor = useCallback((id: string, color: HighlightColor) => {
+    setPhraseHighlights((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, color } : p))
+    );
   }, []);
 
   const saveNote = useCallback(
@@ -511,6 +533,7 @@ export function useBibleStore() {
     phraseHighlights,
     addPhraseHighlight,
     removePhraseHighlight,
+    updatePhraseHighlightColor,
     notes,
     saveNote,
     bookmarks,

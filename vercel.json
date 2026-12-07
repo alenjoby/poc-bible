@@ -1,4 +1,7 @@
 {
+  "crons": [
+    { "path": "/api/push/cron", "schedule": "0 2 * * *" }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/((?!assets/|art/|data/|api/|.*\\.(?:png|jpg|jpeg|svg|ico|json|js|css|webmanifest)$).*)", "destination": "/index.html" }

@@ -23,6 +23,7 @@ import {
   getPlanNextStep,
   getThemeNotificationIcon,
   registerPeriodicReminderSync,
+  subscribeServerWebPush,
   type NotificationPayload,
 } from '../utils/notificationEngine';
 import { BlushPeaceDoveSvg } from './BlushJournalSvgs';
@@ -121,7 +122,12 @@ export function ReminderModal({
         dailyVerseEnabled: reminder.dailyVerseEnabled ?? true,
       });
       await registerPeriodicReminderSync();
-      setStatusMsg('Notification Engine enabled! Your daily Plan & Book alerts are scheduled.');
+      const pushOk = await subscribeServerWebPush({ theme, mode });
+      setStatusMsg(
+        pushOk
+          ? 'Web Push enabled! Daily alerts will arrive even when the app is closed.'
+          : 'Notification Engine enabled! Your daily Plan & Book alerts are scheduled.'
+      );
     } else {
       setStatusMsg('Please allow notifications in your browser or phone settings.');
     }
