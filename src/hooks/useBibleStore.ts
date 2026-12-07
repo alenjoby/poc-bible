@@ -79,9 +79,11 @@ export function useBibleStore() {
 
   const [settings, setSettings] = useState<ReaderSettings>(() => {
     const loaded = loadJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+    const validTheme = (loaded.theme as string) === 'oxford' ? 'paper' : loaded.theme;
     return {
       ...DEFAULT_SETTINGS,
       ...loaded,
+      theme: validTheme,
       mode: loaded.mode === 'en' ? 'en' : 'ml',
     };
   });
@@ -141,7 +143,6 @@ export function useBibleStore() {
       amoled: '#060607',
       blush: '#FFFBF6',
       matcha: '#F3F6EF',
-      oxford: '#0D1524',
     };
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', themeColors[settings.theme] ?? '#8B2635');

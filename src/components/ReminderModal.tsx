@@ -26,7 +26,6 @@ import {
 } from '../utils/notificationEngine';
 import { BlushPeaceDoveSvg } from './BlushJournalSvgs';
 import { MatchaOliveMorningSvg } from './MatchaSageSvgs';
-import { OxfordMorningCompassSvg } from './OxfordNavySvgs';
 
 interface ReminderModalProps {
   reminder: DailyReminderSettings;
@@ -170,8 +169,6 @@ export function ReminderModal({
               <BlushPeaceDoveSvg className="w-8 h-6 shrink-0" />
             ) : theme === 'matcha' ? (
               <MatchaOliveMorningSvg className="w-8 h-6 shrink-0" />
-            ) : theme === 'oxford' ? (
-              <OxfordMorningCompassSvg className="w-7 h-7 shrink-0" />
             ) : (
               <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             )}
@@ -182,9 +179,7 @@ export function ReminderModal({
                     ? 'blush-heading-en text-2xl'
                     : theme === 'matcha' && !isMl
                       ? 'matcha-heading-en text-lg'
-                      : theme === 'oxford' && !isMl
-                        ? 'oxford-heading-en text-xl'
-                        : ''
+                      : ''
                 }`}
               >
                 {isMl ? 'സ്മാർട്ട് അലേർട്ട് എഞ്ചിൻ' : 'Smart Notification Engine'}
