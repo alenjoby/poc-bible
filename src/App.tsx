@@ -13,6 +13,7 @@ import {
   Copy,
   Headphones,
   HeartHandshake,
+  Highlighter,
   Image as ImageIcon,
   Info,
   Languages,
@@ -67,7 +68,7 @@ import { getCrossRefs } from './data/crossRefs';
 import { getTodaysVerseRef } from './data/dailyVerses';
 import { READING_PLANS } from './data/readingPlans';
 import { useBibleStore } from './hooks/useBibleStore';
-import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, Verse } from './types';
+import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, ThemeId, Verse } from './types';
 import {
   buildSmartNotificationPayload,
   deliverNotification,
@@ -86,7 +87,12 @@ const HIGHLIGHT_OPTIONS: { id: HighlightColor; bg: string; label: string }[] = [
 
 const AUTO_SCROLL_SPEEDS = [0, 1, 2, 3] as const;
 
-function renderVerseWithPhrases(text: string, phrases: PhraseHighlight[]) {
+function renderVerseWithPhrases(
+  text: string,
+  phrases: PhraseHighlight[],
+  animateSweep = false,
+  theme?: ThemeId
+) {
   if (phrases.length === 0) return text;
   let segments: { text: string; color?: HighlightColor }[] = [{ text }];
   for (const ph of phrases) {
@@ -108,19 +114,40 @@ function renderVerseWithPhrases(text: string, phrases: PhraseHighlight[]) {
     }
     segments = next;
   }
-  return segments.map((s, i) =>
-    s.color ? (
+  const blushInk: Record<HighlightColor, string> = {
+    gold: 'rgba(253, 230, 138, 0.72)',
+    sage: 'rgba(167, 232, 189, 0.65)',
+    rose: 'rgba(255, 182, 203, 0.68)',
+    sky: 'rgba(216, 204, 255, 0.7)',
+  };
+  const matchaInk: Record<HighlightColor, string> = {
+    gold: 'rgba(227, 186, 98, 0.44)',
+    sage: 'rgba(132, 184, 145, 0.42)',
+    rose: 'rgba(217, 134, 114, 0.38)',
+    sky: 'rgba(146, 178, 198, 0.44)',
+  };
+  return segments.map((s, i) => {
+    if (!s.color) return <Fragment key={i}>{s.text}</Fragment>;
+    const inkColor =
+      theme === 'blush'
+        ? blushInk[s.color]
+        : theme === 'matcha'
+          ? matchaInk[s.color]
+          : `var(--hl-${s.color})`;
+    return (
       <mark
         key={i}
-        className="rounded px-0.5 phrase-hl-mark"
-        style={{ backgroundColor: `var(--hl-${s.color})`, color: 'inherit' }}
+        className={`phrase-hl-mark ${animateSweep ? 'phrase-hl-sweep' : ''}`}
+        style={{
+          backgroundImage: `linear-gradient(120deg, ${inkColor}, ${inkColor})`,
+          backgroundColor: 'transparent',
+          color: 'inherit',
+        }}
       >
         {s.text}
       </mark>
-    ) : (
-      <Fragment key={i}>{s.text}</Fragment>
-    )
-  );
+    );
+  });
 }
 
 export function App() {
@@ -194,14 +221,28 @@ export function App() {
 
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
   const [selectedPhrase, setSelectedPhrase] = useState('');
+  const [markerVerseNum, setMarkerVerseNum] = useState<number | null>(null);
+  const [markerRange, setMarkerRange] = useState<[number, number] | null>(null);
   const [justHighlightedKey, setJustHighlightedKey] = useState<string | null>(null);
+  const [justMarkedPhraseKey, setJustMarkedPhraseKey] = useState<string | null>(null);
   const hlAnimTimerRef = useRef<number | null>(null);
+  const phraseAnimTimerRef = useRef<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
   const triggerHighlightAnim = useCallback((k: string) => {
     setJustHighlightedKey(null);
     if (hlAnimTimerRef.current) window.clearTimeout(hlAnimTimerRef.current);
     window.requestAnimationFrame(() => {
       setJustHighlightedKey(k);
       hlAnimTimerRef.current = window.setTimeout(() => setJustHighlightedKey(null), 460);
+    });
+  }, []);
+  const triggerPhraseAnim = useCallback((k: string) => {
+    setJustMarkedPhraseKey(null);
+    if (phraseAnimTimerRef.current) window.clearTimeout(phraseAnimTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setJustMarkedPhraseKey(k);
+      phraseAnimTimerRef.current = window.setTimeout(() => setJustMarkedPhraseKey(null), 500);
     });
   }, []);
   const [highlightedJumpVerse, setHighlightedJumpVerse] = useState<number | null>(null);
@@ -337,6 +378,7 @@ export function App() {
   const [chromeVisible, setChromeVisible] = useState(true);
   const lastScrollY = useRef(0);
   const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
 
   const isMl = settings.mode === 'ml';
   const currentMeta = useMemo(() => books.find((b) => b.id === bookId), [books, bookId]);
@@ -363,6 +405,8 @@ export function App() {
     setLoadingBook(true);
     setSelectedVerse(null);
     setSelectedPhrase('');
+    setMarkerVerseNum(null);
+    setMarkerRange(null);
     setComparedVerses(new Set());
     setShowIntro(false);
 
@@ -870,16 +914,6 @@ export function App() {
       className={`min-h-[100dvh] transition-colors duration-200 overflow-x-clip ${
         showAudio ? 'pb-32' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
       }`}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-        touchStartX.current = null;
-        if (dx > 95) goPrevChapter();
-        else if (dx < -95) goNextChapter();
-      }}
     >
       {/* Top Floating Header */}
       <header
@@ -1458,6 +1492,23 @@ export function App() {
           <div
             key={`${bookId}-${chapterNum}`}
             className={`space-y-2 sm:space-y-3 ${chapterDir === 'prev' ? 'chapter-enter-prev' : 'chapter-enter-next'}`}
+            onTouchStart={(e) => {
+              if (markerVerseNum !== null) return;
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+              touchStartY.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartX.current === null || touchStartY.current === null) return;
+              const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+              const dy = (e.changedTouches[0]?.clientY ?? 0) - touchStartY.current;
+              touchStartX.current = null;
+              touchStartY.current = null;
+              if (markerVerseNum !== null) return;
+              if (Math.abs(dx) > 95 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                if (dx > 0) goPrevChapter();
+                else goNextChapter();
+              }
+            }}
           >
             {isBlush && (
               <div className="flex justify-center pb-1">
@@ -1498,37 +1549,56 @@ export function App() {
                     ?.verses.find((x) => x.v === v.v)?.text
                 : undefined;
 
+              const isMarkerActive = markerVerseNum === v.v;
+              const wordTokens = isMarkerActive ? v.text.split(/(\s+)/) : null;
+
               return (
                 <div key={v.v}>
                   <div
                     id={`verse-${v.v}`}
-                    onMouseUp={() => {
-                      const sel = window.getSelection()?.toString().trim() || '';
-                      if (sel.length >= 2 && v.text.includes(sel)) {
-                        setSelectedPhrase(sel);
+                    onPointerDown={() => {
+                      longPressFiredRef.current = false;
+                      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+                      longPressTimerRef.current = window.setTimeout(() => {
+                        longPressFiredRef.current = true;
+                        navigator.vibrate?.(15);
                         setSelectedVerse(v);
+                        setMarkerVerseNum(v.v);
+                        setMarkerRange(null);
+                        setSelectedPhrase('');
+                      }, 420);
+                    }}
+                    onPointerMove={() => {
+                      if (longPressTimerRef.current) {
+                        window.clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
                       }
                     }}
-                    onTouchEnd={() => {
-                      window.setTimeout(() => {
-                        const sel = window.getSelection()?.toString().trim() || '';
-                        if (sel.length >= 2 && v.text.includes(sel)) {
-                          setSelectedPhrase(sel);
-                          setSelectedVerse(v);
-                        }
-                      }, 80);
+                    onPointerUp={() => {
+                      if (longPressTimerRef.current) {
+                        window.clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
                     }}
+                    onPointerCancel={() => {
+                      if (longPressTimerRef.current) {
+                        window.clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
                     onClick={() => {
-                      const sel = window.getSelection()?.toString().trim() || '';
-                      if (sel.length >= 2 && v.text.includes(sel)) {
-                        setSelectedPhrase(sel);
-                        setSelectedVerse(v);
+                      if (longPressFiredRef.current) {
+                        longPressFiredRef.current = false;
                         return;
                       }
+                      if (isMarkerActive) return;
+                      setMarkerVerseNum(null);
+                      setMarkerRange(null);
                       setSelectedPhrase('');
                       setSelectedVerse((cur) => (cur?.v === v.v ? null : v));
                     }}
-                    className={`relative rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
+                    className={`relative rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border verse-no-os-select ${
                       isJumpHighlighted ? 'verse-jump-highlight' : ''
                     } ${isBlush && hl ? `blush-hl-${hl}` : isMatcha && hl ? `matcha-hl-${hl}` : ''} ${
                       justHighlightedKey === key ? 'verse-hl-pop' : ''
@@ -1597,10 +1667,66 @@ export function App() {
                         className="flex-1 min-w-0 space-y-1.5"
                         style={{ fontSize: `${settings.fontSize}px`, lineHeight: settings.lineHeight }}
                       >
-                        {isMl ? (
-                          <p className={mlFontClass}>{renderVerseWithPhrases(v.text, versePhrases)}</p>
+                        {isMarkerActive && wordTokens ? (
+                          <p className={`${isMl ? mlFontClass : 'font-en-serif'} verse-no-os-select`}>
+                            {wordTokens.map((tok, tIdx) => {
+                              if (/^\s+$/.test(tok)) return <Fragment key={tIdx}>{tok}</Fragment>;
+                              const inRange =
+                                markerRange !== null &&
+                                tIdx >= markerRange[0] &&
+                                tIdx <= markerRange[1];
+                              return (
+                                <span
+                                  key={tIdx}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    let nextRange: [number, number];
+                                    if (!markerRange || markerRange[0] !== markerRange[1]) {
+                                      nextRange = [tIdx, tIdx];
+                                    } else {
+                                      nextRange = [
+                                        Math.min(markerRange[0], tIdx),
+                                        Math.max(markerRange[0], tIdx),
+                                      ];
+                                    }
+                                    setMarkerRange(nextRange);
+                                    const phrase = wordTokens
+                                      .slice(nextRange[0], nextRange[1] + 1)
+                                      .join('')
+                                      .trim();
+                                    setSelectedPhrase(phrase);
+                                  }}
+                                  className="inline-block rounded px-0.5 transition"
+                                  style={{
+                                    backgroundColor: inRange ? 'var(--accent-soft)' : 'transparent',
+                                    color: inRange ? 'var(--accent)' : 'inherit',
+                                    outline: inRange ? '1.5px solid var(--accent)' : '1px dashed transparent',
+                                    fontWeight: inRange ? 600 : undefined,
+                                  }}
+                                >
+                                  {tok}
+                                </span>
+                              );
+                            })}
+                          </p>
+                        ) : isMl ? (
+                          <p className={`${mlFontClass} verse-no-os-select`}>
+                            {renderVerseWithPhrases(
+                              v.text,
+                              versePhrases,
+                              justMarkedPhraseKey === key,
+                              settings.theme
+                            )}
+                          </p>
                         ) : (
-                          <p className="font-en-serif">{renderVerseWithPhrases(v.text, versePhrases)}</p>
+                          <p className="font-en-serif verse-no-os-select">
+                            {renderVerseWithPhrases(
+                              v.text,
+                              versePhrases,
+                              justMarkedPhraseKey === key,
+                              settings.theme
+                            )}
+                          </p>
                         )}
 
                         {isCompared && otherText && (
@@ -1757,13 +1883,18 @@ export function App() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-bold truncate" style={{ color: 'var(--accent)' }}>
+                  {markerVerseNum === v.v ? 'Marker · ' : ''}
                   {isMl ? currentMeta.mlName : currentMeta.enName} {chapterNum}:{v.v}
                 </span>
-                {selectedPhrase && (
+                {selectedPhrase ? (
                   <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                     "{selectedPhrase.slice(0, 26)}{selectedPhrase.length > 26 ? '...' : ''}"
                   </span>
-                )}
+                ) : markerVerseNum === v.v ? (
+                  <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    Tap start &amp; end words
+                  </span>
+                ) : null}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {HIGHLIGHT_OPTIONS.map((opt) => {
@@ -1780,7 +1911,8 @@ export function App() {
                     sky: '#92B2C6',
                   };
                   const dotColor = isBlush ? pastelMap[opt.id] : isMatcha ? matchaMap[opt.id] : opt.bg;
-                  const isActiveDot = !selectedPhrase && hl === opt.id;
+                  const isMarkerMode = markerVerseNum === v.v;
+                  const isActiveDot = !isMarkerMode && !selectedPhrase && hl === opt.id;
                   return (
                     <button
                       key={opt.id}
@@ -1788,16 +1920,22 @@ export function App() {
                         navigator.vibrate?.(10);
                         if (selectedPhrase) {
                           addPhraseHighlight(bookId, chapterNum, v.v, selectedPhrase, opt.id, settings.mode);
-                          triggerHighlightAnim(key);
+                          triggerPhraseAnim(key);
                           setSelectedPhrase('');
-                          window.getSelection()?.removeAllRanges();
-                        } else {
+                          setMarkerVerseNum(null);
+                          setMarkerRange(null);
+                        } else if (!isMarkerMode) {
                           const nextColor = hl === opt.id ? null : opt.id;
                           setHighlight(key, nextColor);
                           if (nextColor) triggerHighlightAnim(key);
                         }
                       }}
-                      className={`w-8 h-8 rounded-full border-2 transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                      disabled={isMarkerMode && !selectedPhrase}
+                      className={`${
+                        isMarkerMode
+                          ? 'w-9 h-7 rounded-lg flex items-center justify-center'
+                          : 'w-8 h-8 rounded-full'
+                      } border-2 transition hover:scale-110 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                         isActiveDot ? 'swatch-dot-active' : ''
                       }`}
                       style={{
@@ -1805,15 +1943,21 @@ export function App() {
                         borderColor: isActiveDot ? 'var(--text-primary)' : isBlush ? '#FFFFFF' : 'transparent',
                         boxShadow: isBlush ? '0 2px 6px rgba(184, 77, 108, 0.16)' : undefined,
                       }}
-                      aria-label={`Highlight ${opt.label}`}
-                      title={selectedPhrase ? `Highlight phrase ${opt.label}` : `Highlight verse ${opt.label}`}
-                    />
+                      aria-label={isMarkerMode ? `Mark phrase ${opt.label}` : `Highlight verse ${opt.label}`}
+                      title={isMarkerMode ? `Mark selected words in ${opt.label}` : `Highlight verse ${opt.label}`}
+                    >
+                      {isMarkerMode && (
+                        <Highlighter className="w-3.5 h-3.5 text-black/70" />
+                      )}
+                    </button>
                   );
                 })}
                 <button
                   onClick={() => {
                     setSelectedVerse(null);
                     setSelectedPhrase('');
+                    setMarkerVerseNum(null);
+                    setMarkerRange(null);
                   }}
                   className="w-8 h-8 flex items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   aria-label="Close verse actions"
@@ -1825,6 +1969,28 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-xs font-medium">
+              <button
+                onClick={() => {
+                  if (markerVerseNum === v.v) {
+                    setMarkerVerseNum(null);
+                    setMarkerRange(null);
+                    setSelectedPhrase('');
+                  } else {
+                    setMarkerVerseNum(v.v);
+                    setMarkerRange(null);
+                    setSelectedPhrase('');
+                  }
+                }}
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{
+                  backgroundColor: markerVerseNum === v.v ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: markerVerseNum === v.v ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: markerVerseNum === v.v ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <Highlighter className="w-3.5 h-3.5" />
+                {markerVerseNum === v.v ? 'Done' : 'Mark Words'}
+              </button>
               <button
                 onClick={() =>
                   setComparedVerses((prev) => {
