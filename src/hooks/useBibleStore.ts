@@ -139,6 +139,7 @@ export function useBibleStore() {
       sepia: '#F4ECD8',
       slate: '#141619',
       amoled: '#060607',
+      blush: '#FFFBF6',
     };
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', themeColors[settings.theme] ?? '#8B2635');

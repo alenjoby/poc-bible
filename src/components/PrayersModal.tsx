@@ -10,16 +10,19 @@ import {
   STATIONS_OF_THE_CROSS,
   type RosaryMystery,
 } from '../data/prayers';
-import type { ReadingMode } from '../types';
+import type { ReadingMode, ThemeId } from '../types';
+import { BlushPrayerCandleSvg, BlushRosaryMiniSvg } from './BlushJournalSvgs';
 
 interface PrayersModalProps {
   mode: ReadingMode;
+  theme?: ThemeId;
   narratorMl: string;
   narratorEn: string;
   onClose: () => void;
 }
 
-export function PrayersModal({ mode, narratorMl, narratorEn, onClose }: PrayersModalProps) {
+export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, onClose }: PrayersModalProps) {
+  const isBlush = theme === 'blush';
   const [tab, setTab] = useState<'rosary' | 'prayers' | 'stations'>('rosary');
   const [mystery, setMystery] = useState<RosaryMystery>(() => getTodaysMystery());
   // decadeIdx: -1 = Introductory Prayers (Creed + 1 Our Father + 3 Hail Marys + Glory Be), 0..4 = 5 Decades, 5 = Closing (Hail Holy Queen + Concluding)
@@ -130,10 +133,15 @@ export function PrayersModal({ mode, narratorMl, narratorEn, onClose }: PrayersM
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-2">
-            <HeartHandshake className="w-5 h-5" style={{ color: 'var(--accent)' }} />
-            <h2 className="font-semibold text-base">
+            {isBlush ? (
+              <BlushRosaryMiniSvg className="w-6 h-6 shrink-0" />
+            ) : (
+              <HeartHandshake className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+            )}
+            <h2 className={`font-semibold text-base ${isBlush && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
               {isMl ? 'പ്രാർത്ഥനകളും ജപമാലയും' : 'Catholic Prayers & Rosary'}
             </h2>
+            {isBlush && <BlushPrayerCandleSvg className="w-6 h-6 shrink-0 opacity-90" />}
           </div>
           <button
             onClick={() => {

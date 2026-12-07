@@ -68,6 +68,118 @@
   --hl-sky: rgba(56, 189, 248, 0.22);
 }
 
+/* BLUSH DOT JOURNAL THEME (Complete Stationery Makeover) */
+[data-theme="blush"] {
+  --bg-canvas: #FFFBF6;
+  --bg-surface: #FFF3F0;
+  --bg-elevated: #FFFFFF;
+  --bg-daily: #FFF0F3;
+  --border-daily: rgba(217, 107, 138, 0.28);
+  --text-primary: #3A2D2E;
+  --text-secondary: #6E585B;
+  --text-muted: #9F888C;
+  --accent: #D96B8A;
+  --accent-soft: rgba(217, 107, 138, 0.14);
+  --border-subtle: rgba(217, 107, 138, 0.22);
+  --hl-gold: rgba(253, 230, 138, 0.56);
+  --hl-sage: rgba(167, 232, 189, 0.44);
+  --hl-rose: rgba(255, 182, 203, 0.48);
+  --hl-sky: rgba(216, 204, 255, 0.48);
+}
+
+[data-theme="blush"] body,
+[data-theme="blush"] .font-ui {
+  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-theme="blush"] body,
+[data-theme="blush"] .blush-dot-surface {
+  background-color: #FFFBF6;
+  background-image: radial-gradient(rgba(217, 107, 138, 0.16) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+[data-theme="blush"] .font-en-serif {
+  font-family: 'Lora', Georgia, serif;
+}
+
+[data-theme="blush"] .font-ml-noto,
+[data-theme="blush"] .font-ml-manjari {
+  font-family: 'Chilanka', 'Manjari', 'Noto Sans Malayalam', sans-serif;
+}
+
+[data-theme="blush"] .blush-heading-en {
+  font-family: 'Caveat', cursive;
+  letter-spacing: 0.01em;
+}
+
+[data-theme="blush"] .blush-handwriting-en {
+  font-family: 'Caveat', cursive;
+}
+
+[data-theme="blush"] .modal-sheet,
+[data-theme="blush"] .drawer-slide-in {
+  background-image: radial-gradient(rgba(217, 107, 138, 0.12) 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
+  border-color: rgba(217, 107, 138, 0.28) !important;
+  box-shadow: 0 24px 60px -16px rgba(184, 77, 108, 0.28);
+}
+
+.blush-washi-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 108px;
+  height: 20px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(249, 168, 192, 0.56),
+    rgba(249, 168, 192, 0.56) 8px,
+    rgba(255, 224, 233, 0.76) 8px,
+    rgba(255, 224, 233, 0.76) 16px
+  );
+  border-left: 2px dotted rgba(255, 255, 255, 0.85);
+  border-right: 2px dotted rgba(255, 255, 255, 0.85);
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(184, 77, 108, 0.12);
+  pointer-events: none;
+}
+
+.blush-sticky-note {
+  position: relative;
+  background-color: #FFF6D6;
+  border: 1.5px solid rgba(234, 179, 8, 0.36);
+  border-radius: 16px 16px 20px 14px;
+  transform: rotate(-0.35deg);
+  box-shadow: 0 6px 16px -6px rgba(180, 140, 20, 0.2);
+}
+
+.blush-sticky-tape {
+  position: absolute;
+  top: -7px;
+  right: 16px;
+  width: 42px;
+  height: 12px;
+  background: rgba(167, 232, 189, 0.72);
+  border-radius: 2px;
+  transform: rotate(3deg);
+  pointer-events: none;
+}
+
+[data-theme="blush"] .blush-hl-gold {
+  background: linear-gradient(104deg, rgba(253, 230, 138, 0) 0%, rgba(253, 230, 138, 0.52) 3%, rgba(254, 240, 168, 0.58) 97%, rgba(253, 230, 138, 0) 100%) !important;
+}
+[data-theme="blush"] .blush-hl-sage {
+  background: linear-gradient(102deg, rgba(167, 232, 189, 0) 0%, rgba(167, 232, 189, 0.44) 3%, rgba(188, 240, 206, 0.46) 97%, rgba(167, 232, 189, 0) 100%) !important;
+}
+[data-theme="blush"] .blush-hl-rose {
+  background: linear-gradient(103deg, rgba(255, 182, 203, 0) 0%, rgba(255, 182, 203, 0.46) 3%, rgba(255, 198, 214, 0.5) 97%, rgba(255, 182, 203, 0) 100%) !important;
+}
+[data-theme="blush"] .blush-hl-sky {
+  background: linear-gradient(102deg, rgba(216, 204, 255, 0) 0%, rgba(216, 204, 255, 0.46) 3%, rgba(226, 218, 255, 0.5) 97%, rgba(216, 204, 255, 0) 100%) !important;
+}
+
 html, body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);

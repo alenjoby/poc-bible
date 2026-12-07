@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BookData, BookMeta, EdgeVoice, ReadingMode, Verse } from '../types';
+import type { BookData, BookMeta, EdgeVoice, ReadingMode, ThemeId, Verse } from '../types';
 import {
   buildStitchedSegment,
   buildTtsUrl,
@@ -22,6 +22,7 @@ import {
   isChapterAudioCached,
   type StitchedAudioSegment,
 } from '../utils/audioStitcher';
+import { BlushPrayerCandleSvg, BlushSprigDividerSvg } from './BlushJournalSvgs';
 
 const FALLBACK_VOICES: EdgeVoice[] = [
   { id: 'ml-IN-SobhanaNeural', name: 'Sobhana (Kerala)', lang: 'ml', gender: 'Female', region: 'Kerala', provider: 'edge' },
@@ -49,6 +50,7 @@ interface AudioPlayerBarProps {
   bookTitle: string;
   chapter: number;
   mode: ReadingMode;
+  theme?: ThemeId;
   artwork?: string;
   books: BookMeta[];
   getBook: (id: number) => Promise<BookData>;
@@ -70,6 +72,7 @@ export function AudioPlayerBar({
   bookTitle,
   chapter,
   mode,
+  theme = 'paper',
   artwork,
   books,
   getBook,
@@ -995,38 +998,72 @@ export function AudioPlayerBar({
   };
 
   const currentVerseObj = displayVerses.find((v) => v.v === activeVerse) ?? displayVerses[0];
+  const isBlush = theme === 'blush';
 
   if (commuteMode) {
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col justify-between p-5 sm:p-10 select-none modal-backdrop"
-        style={{ backgroundColor: '#0C0D10', color: '#F5F2EB' }}
+        className={`fixed inset-0 z-50 flex flex-col justify-between p-5 sm:p-10 select-none modal-backdrop ${
+          isBlush ? 'blush-dot-surface' : ''
+        }`}
+        style={
+          isBlush
+            ? { backgroundColor: '#FFFBF6', color: '#3A2D2E' }
+            : { backgroundColor: '#0C0D10', color: '#F5F2EB' }
+        }
       >
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs uppercase tracking-widest font-semibold" style={{ color: '#D49B54' }}>
+            <div
+              className="text-xs uppercase tracking-widest font-semibold"
+              style={{ color: isBlush ? '#D96B8A' : '#D49B54' }}
+            >
               Hands-Free Listening Mode
               {sleepRemainingMins > 0 ? ` · Sleep in ${sleepRemainingMins}m` : ''}
             </div>
-            <div className="text-lg sm:text-xl font-semibold mt-0.5">
+            <div className={`text-lg sm:text-xl font-semibold mt-0.5 ${isBlush && mode === 'en' ? 'blush-heading-en text-2xl sm:text-3xl' : ''}`}>
               {displayTitle} {displayChapter}
               {activeVerse ? `:${activeVerse}` : ''}
             </div>
           </div>
           <button
             onClick={() => setCommuteMode(false)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium"
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold ${
+              isBlush
+                ? 'bg-[#FFF0F3] text-[#B84D6C] border border-[#D96B8A]/30'
+                : 'bg-white/10 hover:bg-white/20'
+            }`}
           >
             <Minimize2 className="w-4 h-4" />
             Minimize
           </button>
         </div>
 
-        <div className="my-auto max-w-2xl mx-auto text-center px-2 space-y-3 overflow-y-auto max-h-[55dvh]">
-          {currentVerseObj && (
-            <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-xl sm:text-3xl leading-relaxed`}>
-              {currentVerseObj.text}
-            </p>
+        <div className="my-auto max-w-2xl mx-auto text-center px-2 space-y-3 overflow-y-auto max-h-[55dvh] w-full">
+          {isBlush ? (
+            <div
+              className="relative rounded-3xl border px-6 py-7 shadow-lg"
+              style={{ backgroundColor: '#FFFFFF', borderColor: 'rgba(217,107,138,0.25)' }}
+            >
+              <div className="blush-washi-tape" />
+              <div className="flex justify-center mb-2">
+                <BlushPrayerCandleSvg className="w-10 h-10" />
+              </div>
+              {currentVerseObj && (
+                <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-lg sm:text-2xl leading-relaxed`}>
+                  {currentVerseObj.text}
+                </p>
+              )}
+              <div className="flex justify-center mt-4">
+                <BlushSprigDividerSvg className="w-32 h-4" />
+              </div>
+            </div>
+          ) : (
+            currentVerseObj && (
+              <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-xl sm:text-3xl leading-relaxed`}>
+                {currentVerseObj.text}
+              </p>
+            )
           )}
           {(attribution || statusNotice) && (
             <p className="text-xs opacity-65">{statusNotice || attribution}</p>
@@ -1037,7 +1074,11 @@ export function AudioPlayerBar({
           <div className="flex items-center justify-center gap-6">
             <button
               onClick={() => stepVerse(-1)}
-              className="p-5 rounded-full bg-white/10 hover:bg-white/20 transition"
+              className={`p-5 rounded-full transition ${
+                isBlush
+                  ? 'bg-[#FFFFFF] text-[#B84D6C] border border-[#D96B8A]/30 shadow-xs'
+                  : 'bg-white/10 hover:bg-white/20'
+              }`}
               title="Previous verse"
             >
               <SkipBack className="w-7 h-7" />
@@ -1045,7 +1086,11 @@ export function AudioPlayerBar({
             <button
               onClick={togglePlay}
               className="p-7 rounded-full text-white shadow-xl transition hover:scale-105"
-              style={{ backgroundColor: 'var(--accent)' }}
+              style={{
+                background: isBlush
+                  ? 'linear-gradient(135deg, #E87D9C, #D15B7E)'
+                  : 'var(--accent)',
+              }}
               title={playing ? 'Pause' : 'Play'}
             >
               {buffering ? (
@@ -1058,7 +1103,11 @@ export function AudioPlayerBar({
             </button>
             <button
               onClick={() => stepVerse(1)}
-              className="p-5 rounded-full bg-white/10 hover:bg-white/20 transition"
+              className={`p-5 rounded-full transition ${
+                isBlush
+                  ? 'bg-[#FFFFFF] text-[#B84D6C] border border-[#D96B8A]/30 shadow-xs'
+                  : 'bg-white/10 hover:bg-white/20'
+              }`}
               title="Next verse"
             >
               <SkipForward className="w-7 h-7" />
@@ -1072,7 +1121,11 @@ export function AudioPlayerBar({
                 onNavigateChapter(next.bookId, next.chapter);
               }
             }}
-            className="w-full py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center justify-center gap-2 text-sm font-medium"
+            className={`w-full py-3.5 rounded-2xl flex items-center justify-center gap-2 text-sm font-semibold ${
+              isBlush
+                ? 'bg-[#FFF0F3] text-[#B84D6C] border border-[#D96B8A]/30'
+                : 'bg-white/10 hover:bg-white/15'
+            }`}
           >
             Next Chapter
             <ChevronRight className="w-4 h-4" />

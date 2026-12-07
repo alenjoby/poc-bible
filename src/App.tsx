@@ -30,6 +30,16 @@ import {
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
+import {
+  BlushBibleLogoSvg,
+  BlushBookmarkRibbonSvg,
+  BlushChapterStickerSvg,
+  BlushCrossHeartSvg,
+  BlushPeaceDoveSvg,
+  BlushPlanNotebookSvg,
+  BlushRosaryMiniSvg,
+  BlushSprigDividerSvg,
+} from './components/BlushJournalSvgs';
 import { BookPickerModal } from './components/BookPickerModal';
 import { InstallBanner } from './components/InstallBanner';
 import { PlansModal } from './components/PlansModal';
@@ -784,6 +794,16 @@ export function App() {
   };
 
   const mlFontClass = settings.mlFont === 'manjari' ? 'font-ml-manjari' : 'font-ml-noto';
+  const isBlush = settings.theme === 'blush';
+  const blushStickerCategory = useMemo(() => {
+    if (bookId <= 5) return 'pentateuch';
+    if (bookId === 23) return 'psalms';
+    if (bookId >= 24 && bookId <= 28) return 'wisdom';
+    if (bookId >= 29 && bookId <= 46) return 'prophets';
+    if (bookId >= 47 && bookId <= 50) return 'gospels';
+    if (bookId >= 51) return 'epistles';
+    return 'psalms';
+  }, [bookId]);
 
   const titlesByAfter = useMemo(() => {
     const map = new Map<number, string[]>();
@@ -818,7 +838,7 @@ export function App() {
       <header
         className={`sticky top-0 z-30 border-b backdrop-blur-md transition-transform duration-300 pt-[env(safe-area-inset-top)] ${
           chromeVisible ? 'translate-y-0' : '-translate-y-full'
-        }`}
+        } ${isBlush ? 'border-dashed' : ''}`}
         style={{
           backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
           borderColor: 'var(--border-subtle)',
@@ -829,11 +849,15 @@ export function App() {
             onClick={() => setShowPicker(true)}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-medium min-w-0 flex-1 sm:flex-initial max-w-[144px] sm:max-w-[260px] transition hover:opacity-85"
             style={{
-              backgroundColor: 'var(--bg-surface)',
+              backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
             }}
           >
-            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+            {isBlush ? (
+              <BlushBibleLogoSvg className="w-5 h-5 shrink-0" />
+            ) : (
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+            )}
             <span className={`truncate ${isMl ? 'font-ml-noto' : ''}`}>
               {currentMeta
                 ? isMl
@@ -961,25 +985,37 @@ export function App() {
           <button
             onClick={() => setShowPrayers(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
-            <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            {isBlush ? (
+              <BlushRosaryMiniSvg className="w-4 h-4 shrink-0" />
+            ) : (
+              <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            )}
             {isMl ? 'ജപമാല' : 'Rosary'}
           </button>
           <button
             onClick={() => setShowPlans(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
-            <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            {isBlush ? (
+              <BlushPlanNotebookSvg className="w-4 h-4 shrink-0" />
+            ) : (
+              <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            )}
             {isMl ? 'പദ്ധതി' : 'Plans'}
           </button>
           <button
             onClick={() => setPrayerMode(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
           >
-            <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            {isBlush ? (
+              <BlushCrossHeartSvg className="w-4 h-4 shrink-0" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            )}
             {isMl ? 'ഫോക്കസ്' : 'Focus'}
           </button>
           <button
@@ -1066,14 +1102,18 @@ export function App() {
           >
             {showDailyBanner && dailyVerse && (
               <div
-                className="p-4 rounded-2xl border relative shadow-xs flex flex-col justify-center"
+                className={`p-4 border relative shadow-xs flex flex-col justify-center ${
+                  isBlush ? 'rounded-3xl pt-5' : 'rounded-2xl'
+                }`}
                 style={{
-                  backgroundColor: 'var(--bg-daily)',
+                  backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-daily)',
                   borderColor: 'var(--border-daily)',
-                  borderLeftWidth: '4px',
-                  borderLeftColor: 'var(--accent)',
+                  ...(isBlush
+                    ? { boxShadow: '0 10px 28px -10px rgba(184, 77, 108, 0.16)' }
+                    : { borderLeftWidth: '4px', borderLeftColor: 'var(--accent)' }),
                 }}
               >
+                {isBlush && <div className="blush-washi-tape" />}
                 <button
                   onClick={() => {
                     localStorage.setItem(
@@ -1087,9 +1127,16 @@ export function App() {
                 >
                   <X className="w-4 h-4" />
                 </button>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--accent)' }}>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Today’s Word · {dailyVerse.theme}
+                <div className="flex items-center justify-between gap-2 mb-1.5 pr-6">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {isBlush
+                      ? isMl
+                        ? `ഇന്നത്തെ സ്നേഹവചനം · ${dailyVerse.theme}`
+                        : `Today's Little Word · ${dailyVerse.theme}`
+                      : `Today’s Word · ${dailyVerse.theme}`}
+                  </div>
+                  {isBlush && <BlushPeaceDoveSvg className="w-10 h-7 shrink-0" />}
                 </div>
                 <button
                   onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
@@ -1098,14 +1145,17 @@ export function App() {
                   {isMl ? (
                     <>
                       <p className={`${mlFontClass} text-sm leading-relaxed`}>{dailyVerse.ml}</p>
-                      <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                      <p className="text-xs font-medium" style={{ color: isBlush ? '#B84D6C' : 'var(--text-muted)' }}>
                         {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
                       </p>
                     </>
                   ) : (
                     <>
                       <p className="font-en-serif text-sm italic leading-relaxed">"{dailyVerse.en}"</p>
-                      <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                      <p
+                        className={isBlush ? 'blush-handwriting-en text-lg font-bold' : 'text-xs font-medium'}
+                        style={{ color: isBlush ? '#B84D6C' : 'var(--text-muted)' }}
+                      >
                         {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
                       </p>
                     </>
@@ -1115,38 +1165,71 @@ export function App() {
             )}
 
             {settings.showArt && currentMeta && (
-              <div
-                className="rounded-3xl overflow-hidden border relative h-40 sm:h-48 md:h-full md:min-h-[168px] shadow-sm"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              >
-                <img
-                  src={characterArt.image}
-                  alt={isMl ? characterArt.characterMl : characterArt.characterEn}
-                  className="w-full h-full object-cover transition-all duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 sm:p-5 text-white">
-                  <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest opacity-85">
-                    {currentMeta.testament === 'DC'
-                      ? 'Deuterocanonical'
-                      : currentMeta.testament === 'OT'
-                        ? 'Old Testament'
-                        : 'New Testament'}
-                  </div>
-                  <div className={`${isMl ? mlFontClass : 'font-en-serif'} text-base sm:text-xl font-semibold leading-snug mt-0.5`}>
-                    {isMl ? characterArt.characterMl : characterArt.characterEn}
-                  </div>
-                  <div className="text-[11px] sm:text-xs opacity-80">
-                    {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+              isBlush ? (
+                <div
+                  className="rounded-3xl border p-4 sm:p-5 flex items-center gap-3.5 shadow-xs"
+                  style={{
+                    background: 'linear-gradient(135deg, #FFE6EC 0%, #FFF7DC 55%, #E8F5EC 100%)',
+                    borderColor: 'rgba(217, 107, 138, 0.25)',
+                  }}
+                >
+                  <BlushChapterStickerSvg category={blushStickerCategory} className="w-16 h-14 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#6A9A78' }}>
+                      {currentMeta.testament === 'DC'
+                        ? 'Deuterocanonical'
+                        : currentMeta.testament === 'OT'
+                          ? 'Old Testament'
+                          : 'New Testament'}
+                    </div>
+                    <div
+                      className={`${isMl ? mlFontClass : 'blush-heading-en text-2xl'} font-bold leading-snug mt-0.5`}
+                      style={{ color: '#B84D6C' }}
+                    >
+                      {isMl ? characterArt.characterMl : characterArt.characterEn}
+                    </div>
+                    <div className="text-xs mt-0.5" style={{ color: '#6E585B' }}>
+                      {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div
+                  className="rounded-3xl overflow-hidden border relative h-40 sm:h-48 md:h-full md:min-h-[168px] shadow-sm"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <img
+                    src={characterArt.image}
+                    alt={isMl ? characterArt.characterMl : characterArt.characterEn}
+                    className="w-full h-full object-cover transition-all duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 sm:p-5 text-white">
+                    <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest opacity-85">
+                      {currentMeta.testament === 'DC'
+                        ? 'Deuterocanonical'
+                        : currentMeta.testament === 'OT'
+                          ? 'Old Testament'
+                          : 'New Testament'}
+                    </div>
+                    <div className={`${isMl ? mlFontClass : 'font-en-serif'} text-base sm:text-xl font-semibold leading-snug mt-0.5`}>
+                      {isMl ? characterArt.characterMl : characterArt.characterEn}
+                    </div>
+                    <div className="text-[11px] sm:text-xs opacity-80">
+                      {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+                    </div>
+                  </div>
+                </div>
+              )
             )}
           </div>
         )}
 
         {/* Chapter Masthead */}
         {currentMeta && (
-          <div className="mb-5 pb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div
+            className={`mb-5 pb-4 border-b ${isBlush ? 'border-dashed' : ''}`}
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
             <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
               <div className="min-w-0">
                 {isMl ? (
@@ -1154,7 +1237,13 @@ export function App() {
                     {currentMeta.mlName} · {chapterNum}
                   </h1>
                 ) : (
-                  <h1 className="font-en-serif text-[clamp(1.4rem,5vw,2.1rem)] font-semibold tracking-tight">
+                  <h1
+                    className={
+                      isBlush
+                        ? 'blush-heading-en text-[clamp(2rem,6vw,2.75rem)] font-bold leading-tight'
+                        : 'font-en-serif text-[clamp(1.4rem,5vw,2.1rem)] font-semibold tracking-tight'
+                    }
+                  >
                     {currentMeta.enName}, Chapter {chapterNum}
                   </h1>
                 )}
@@ -1215,6 +1304,11 @@ export function App() {
             key={`${bookId}-${chapterNum}`}
             className={`space-y-2 sm:space-y-3 ${chapterDir === 'prev' ? 'chapter-enter-prev' : 'chapter-enter-next'}`}
           >
+            {isBlush && (
+              <div className="flex justify-center pb-1">
+                <BlushSprigDividerSvg className="w-36 h-4" />
+              </div>
+            )}
             {titlesByAfter.get(-1)?.map((t, i) => (
               <h2
                 key={`pre-${i}`}
@@ -1275,26 +1369,45 @@ export function App() {
                       setSelectedPhrase('');
                       setSelectedVerse((cur) => (cur?.v === v.v ? null : v));
                     }}
-                    className={`rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
+                    className={`relative rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
                       isJumpHighlighted ? 'verse-jump-highlight' : ''
-                    }`}
+                    } ${isBlush && hl ? `blush-hl-${hl}` : ''}`}
                     style={{
                       backgroundColor:
                         isAudioActive || isJumpHighlighted
                           ? 'var(--accent-soft)'
-                          : hlBg || (isSelected ? 'var(--bg-surface)' : 'transparent'),
+                          : hlBg || (isSelected ? (isBlush ? '#FFFFFF' : 'var(--bg-surface)') : isBlush ? 'rgba(255,255,255,0.68)' : 'transparent'),
                       borderColor:
-                        isSelected || isAudioActive || isJumpHighlighted ? 'var(--accent)' : 'transparent',
+                        isSelected || isAudioActive || isJumpHighlighted
+                          ? 'var(--accent)'
+                          : isBlush
+                            ? 'rgba(217, 107, 138, 0.12)'
+                            : 'transparent',
                     }}
                   >
+                    {isBlush && isBookmarked && (
+                      <BlushBookmarkRibbonSvg className="absolute -top-1.5 right-3 w-5 h-6 pointer-events-none" />
+                    )}
                     <div className="flex items-start gap-2 sm:gap-3">
-                      <span
-                        className="text-[11px] sm:text-xs font-bold mt-1.5 select-none shrink-0 w-5 sm:w-6 text-right"
-                        style={{ color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)' }}
-                      >
-                        {v.v}
-                        {isBookmarked ? '•' : ''}
-                      </span>
+                      {isBlush ? (
+                        <span
+                          className="w-6 h-6 rounded-full text-[11px] font-bold mt-1 select-none shrink-0 flex items-center justify-center"
+                          style={{
+                            backgroundColor: isBookmarked ? '#D96B8A' : '#FFF0F3',
+                            color: isBookmarked ? '#FFFFFF' : '#B84D6C',
+                          }}
+                        >
+                          {v.v}
+                        </span>
+                      ) : (
+                        <span
+                          className="text-[11px] sm:text-xs font-bold mt-1.5 select-none shrink-0 w-5 sm:w-6 text-right"
+                          style={{ color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)' }}
+                        >
+                          {v.v}
+                          {isBookmarked ? '•' : ''}
+                        </span>
+                      )}
 
                       <div
                         className="flex-1 min-w-0 space-y-1.5"
@@ -1323,17 +1436,32 @@ export function App() {
                         )}
 
                         {note && (
-                          <div
-                            className="text-xs px-2.5 py-1.5 rounded-lg border mt-1.5"
-                            style={{
-                              backgroundColor: 'var(--bg-elevated)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-secondary)',
-                            }}
-                          >
-                            <span className="font-semibold" style={{ color: 'var(--accent)' }}>Note: </span>
-                            {note.text}
-                          </div>
+                          isBlush ? (
+                            <div className="blush-sticky-note px-3.5 py-2.5 mt-2">
+                              <div className="blush-sticky-tape" />
+                              <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: '#9A7214' }}>
+                                {isMl ? 'എന്റെ കുറിപ്പ്' : 'My Little Reflection'}
+                              </div>
+                              <p
+                                className={isMl ? 'font-ml-noto text-sm leading-relaxed' : 'blush-handwriting-en text-xl leading-snug'}
+                                style={{ color: '#4D3B16' }}
+                              >
+                                {note.text}
+                              </p>
+                            </div>
+                          ) : (
+                            <div
+                              className="text-xs px-2.5 py-1.5 rounded-lg border mt-1.5"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              <span className="font-semibold" style={{ color: 'var(--accent)' }}>Note: </span>
+                              {note.text}
+                            </div>
+                          )
                         )}
                       </div>
                     </div>
@@ -1711,8 +1839,8 @@ export function App() {
             }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm">
-                Note · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
+              <h3 className={`font-semibold text-sm ${isBlush && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
+                {isBlush ? 'My Little Reflection' : 'Note'} · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
               </h3>
               <button onClick={() => setNoteModalVerse(null)} className="p-1 rounded-full">
                 <X className="w-4 h-4" />
@@ -1723,8 +1851,14 @@ export function App() {
               value={editingNote}
               onChange={(e) => setEditingNote(e.target.value)}
               placeholder="Write your reflection or prayer..."
-              className="w-full p-3 rounded-xl border text-sm outline-none resize-none"
-              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              className={`w-full p-3.5 rounded-2xl border outline-none resize-none ${
+                isBlush && !isMl ? 'blush-handwriting-en text-xl leading-snug' : 'text-sm'
+              }`}
+              style={{
+                backgroundColor: isBlush ? '#FFF6D6' : 'var(--bg-surface)',
+                borderColor: isBlush ? 'rgba(234, 179, 8, 0.36)' : 'var(--border-subtle)',
+                color: isBlush ? '#4D3B16' : 'var(--text-primary)',
+              }}
               autoFocus
             />
             <div className="flex justify-end gap-2">
@@ -1756,6 +1890,7 @@ export function App() {
           bookTitle={isMl ? currentMeta.mlAbbr : currentMeta.enName}
           chapter={chapterNum}
           mode={settings.mode}
+          theme={settings.theme}
           artwork={characterArt.image}
           books={books}
           getBook={getBook}
@@ -1810,6 +1945,7 @@ export function App() {
 
       {showStudy && (
         <StudyDrawer
+          theme={settings.theme}
           books={books}
           bookmarks={bookmarks}
           notes={notes}
@@ -1832,6 +1968,7 @@ export function App() {
       {showSituations && (
         <SituationsModal
           mode={settings.mode}
+          theme={settings.theme}
           getBook={getBook}
           onJump={(b, c, v) => navigateTo(b, c, v)}
           onClose={() => setShowSituations(false)}
@@ -1841,6 +1978,7 @@ export function App() {
       {showPrayers && (
         <PrayersModal
           mode={settings.mode}
+          theme={settings.theme}
           narratorMl={settings.narratorMl}
           narratorEn={settings.narratorEn}
           onClose={() => setShowPrayers(false)}
@@ -1851,6 +1989,7 @@ export function App() {
         <PlansModal
           books={books}
           mode={settings.mode}
+          theme={settings.theme}
           currentBookId={bookId}
           currentChapter={chapterNum}
           getBook={getBook}
@@ -1881,6 +2020,7 @@ export function App() {
         <ReminderModal
           reminder={reminder}
           mode={settings.mode}
+          theme={settings.theme}
           books={books}
           currentBookId={bookId}
           currentChapter={chapterNum}
@@ -1926,6 +2066,7 @@ export function App() {
           bookEn={currentMeta.enName}
           chapter={chapterNum}
           mode={settings.mode}
+          theme={settings.theme}
           verses={currentChapter.verses}
           onClose={() => setPrayerMode(false)}
         />

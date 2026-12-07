@@ -1,12 +1,14 @@
 import { ArrowRight, BellRing, BookMarked, Brain, Check, Eye, Headphones, Play, RotateCw, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { MEMORY_VERSES, READING_PLANS } from '../data/readingPlans';
-import type { BookData, BookJourney, BookMeta, PlanProgressState, ReadingMode } from '../types';
+import type { BookData, BookJourney, BookMeta, PlanProgressState, ReadingMode, ThemeId } from '../types';
 import { getBookJourneyNextStep } from '../utils/notificationEngine';
+import { BlushPlanNotebookSvg } from './BlushJournalSvgs';
 
 interface PlansModalProps {
   books: BookMeta[];
   mode: ReadingMode;
+  theme?: ThemeId;
   currentBookId: number;
   currentChapter: number;
   getBook: (id: number) => Promise<BookData>;
@@ -25,6 +27,7 @@ interface PlansModalProps {
 export function PlansModal({
   books,
   mode,
+  theme = 'paper',
   currentBookId,
   currentChapter,
   getBook,
@@ -130,8 +133,12 @@ export function PlansModal({
       >
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-2">
-            <BookMarked className="w-5 h-5" style={{ color: 'var(--accent)' }} />
-            <h2 className="font-semibold text-base">
+            {theme === 'blush' ? (
+              <BlushPlanNotebookSvg className="w-6 h-6 shrink-0" />
+            ) : (
+              <BookMarked className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+            )}
+            <h2 className={`font-semibold text-base ${theme === 'blush' && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
               {isMl ? 'വായനാ പദ്ധതികളും മനഃപാഠവും' : 'Reading Plans & Memory'}
             </h2>
           </div>

@@ -1,5 +1,6 @@
-import { Type, X } from 'lucide-react';
+import { Sparkles, Type, X } from 'lucide-react';
 import type { MlFont, ReaderSettings, ReadingMode, ThemeId } from '../types';
+import { BlushBibleLogoSvg } from './BlushJournalSvgs';
 
 interface SettingsModalProps {
   settings: ReaderSettings;
@@ -63,6 +64,47 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
                   {t.name}
                 </button>
               ))}
+            </div>
+
+            {/* Designer Journal Theme */}
+            <div className="mt-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                <Sparkles className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+                Journal Editions
+              </div>
+              <button
+                onClick={() => update({ theme: 'blush' })}
+                className="w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition"
+                style={{
+                  backgroundColor: '#FFFBF6',
+                  backgroundImage: 'radial-gradient(rgba(217, 107, 138, 0.2) 1.15px, transparent 1.15px)',
+                  backgroundSize: '14px 14px',
+                  color: '#3A2D2E',
+                  borderColor: settings.theme === 'blush' ? '#D96B8A' : 'rgba(217, 107, 138, 0.28)',
+                  boxShadow: settings.theme === 'blush' ? '0 0 0 2px #D96B8A' : 'none',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BlushBibleLogoSvg className="w-8 h-8 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold leading-tight" style={{ color: '#B84D6C' }}>
+                      Blush Dot Journal
+                    </div>
+                    <div className="text-[11px] truncate" style={{ color: '#6E585B' }}>
+                      Cute dot-grid paper, handwritten fonts, sticky notes & stickers
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                  style={{
+                    backgroundColor: settings.theme === 'blush' ? '#D96B8A' : '#FFF0F3',
+                    color: settings.theme === 'blush' ? '#FFFFFF' : '#B84D6C',
+                  }}
+                >
+                  {settings.theme === 'blush' ? 'Active' : 'Try'}
+                </span>
+              </button>
             </div>
           </div>
 

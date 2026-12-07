@@ -1,16 +1,19 @@
 import { ArrowRight, Compass, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SITUATIONS } from '../data/situations';
-import type { BookData, ReadingMode } from '../types';
+import type { BookData, ReadingMode, ThemeId } from '../types';
+import { BlushCrossHeartSvg } from './BlushJournalSvgs';
 
 interface SituationsModalProps {
   mode: ReadingMode;
+  theme?: ThemeId;
   getBook: (id: number) => Promise<BookData>;
   onJump: (bookId: number, chapter: number, verse?: number) => void;
   onClose: () => void;
 }
 
-export function SituationsModal({ mode, getBook, onJump, onClose }: SituationsModalProps) {
+export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClose }: SituationsModalProps) {
+  const isBlush = theme === 'blush';
   const [selectedTopicId, setSelectedTopicId] = useState(SITUATIONS[0].id);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const isMl = mode === 'ml';
@@ -55,8 +58,12 @@ export function SituationsModal({ mode, getBook, onJump, onClose }: SituationsMo
       >
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-2">
-            <Compass className="w-5 h-5" style={{ color: 'var(--accent)' }} />
-            <h2 className="font-semibold text-base">
+            {isBlush ? (
+              <BlushCrossHeartSvg className="w-6 h-6 shrink-0" />
+            ) : (
+              <Compass className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+            )}
+            <h2 className={`font-semibold text-base ${isBlush && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
               {isMl ? 'സാഹചര്യങ്ങൾക്കുള്ള വചനങ്ങൾ' : 'Verses for Every Moment'}
             </h2>
           </div>

@@ -16,6 +16,7 @@ import type {
   DailyReminderSettings,
   PlanProgressState,
   ReadingMode,
+  ThemeId,
 } from '../types';
 import {
   getBookJourneyNextStep,
@@ -23,10 +24,12 @@ import {
   registerPeriodicReminderSync,
   type NotificationPayload,
 } from '../utils/notificationEngine';
+import { BlushPeaceDoveSvg } from './BlushJournalSvgs';
 
 interface ReminderModalProps {
   reminder: DailyReminderSettings;
   mode: ReadingMode;
+  theme?: ThemeId;
   books: BookMeta[];
   currentBookId: number;
   currentChapter: number;
@@ -47,6 +50,7 @@ const POPULAR_JOURNEY_BOOK_NAMES = ['Psalms', 'Proverbs', 'Matthew', 'Luke', 'Jo
 export function ReminderModal({
   reminder,
   mode,
+  theme = 'paper',
   books,
   currentBookId,
   currentChapter,
@@ -160,9 +164,13 @@ export function ReminderModal({
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            {theme === 'blush' ? (
+              <BlushPeaceDoveSvg className="w-8 h-6 shrink-0" />
+            ) : (
+              <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            )}
             <div>
-              <h2 className="font-semibold text-base leading-tight">
+              <h2 className={`font-semibold text-base leading-tight ${theme === 'blush' && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
                 {isMl ? 'സ്മാർട്ട് അലേർട്ട് എഞ്ചിൻ' : 'Smart Notification Engine'}
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
