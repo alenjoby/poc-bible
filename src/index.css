@@ -173,14 +173,26 @@ html, body {
 
 .modal-backdrop {
   animation: backdropFadeIn 180ms ease-out;
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 
 .modal-sheet {
   animation: modalSheetUp 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .drawer-slide-in {
   animation: drawerSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.modal-sheet .overflow-y-auto,
+.drawer-slide-in .overflow-y-auto {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 button, a {

@@ -34,6 +34,32 @@ registerRoute(
   })
 );
 
+registerRoute(
+  ({ url }) => url.pathname === '/api/tts',
+  new CacheFirst({
+    cacheName: 'poc-bible-audio-v1',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 1500,
+        maxAgeSeconds: 60 * 60 * 24 * 90,
+      }),
+    ],
+  })
+);
+
+registerRoute(
+  ({ url }) => url.pathname === '/api/tts/voices',
+  new CacheFirst({
+    cacheName: 'poc-bible-api-meta-v1',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 10,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
+      }),
+    ],
+  })
+);
+
 function getLocalDateKey(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

@@ -201,6 +201,7 @@ export function App() {
   const [audioActiveVerse, setAudioActiveVerse] = useState<number | null>(null);
   const [cardVerse, setCardVerse] = useState<Verse | null>(null);
   const [prayerMode, setPrayerMode] = useState(false);
+  const [commuteOpen, setCommuteOpen] = useState(false);
   const [chapterDir, setChapterDir] = useState<'next' | 'prev'>('next');
   const [activePlanSession, setActivePlanSession] = useState<{ planId: string; day: number } | null>(
     initialParams.plan ? { planId: initialParams.plan, day: initialParams.day } : null
@@ -210,6 +211,55 @@ export function App() {
   const [autoScrollLevel, setAutoScrollLevel] = useState<0 | 1 | 2 | 3>(0);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+
+  // Lock background page scroll cleanly on iOS & Android whenever any popup/modal/overlay is active
+  const anyOverlayOpen = Boolean(
+    showPicker ||
+      showSearch ||
+      showSettings ||
+      showStudy ||
+      showPrayers ||
+      showPlans ||
+      showSituations ||
+      showReminder ||
+      noteModalVerse ||
+      cardVerse ||
+      prayerMode ||
+      commuteOpen
+  );
+
+  useEffect(() => {
+    if (!anyOverlayOpen) return;
+    const scrollY = window.scrollY;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBody = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+    };
+
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBody.overflow;
+      document.body.style.position = prevBody.position;
+      document.body.style.top = prevBody.top;
+      document.body.style.left = prevBody.left;
+      document.body.style.right = prevBody.right;
+      document.body.style.width = prevBody.width;
+      window.scrollTo({ top: scrollY, behavior: 'instant' as ScrollBehavior });
+    };
+  }, [anyOverlayOpen]);
 
   useEffect(() => {
     if (initialParams.lang && initialParams.lang !== settings.mode) {
@@ -1647,9 +1697,13 @@ export function App() {
       )}
 
       {noteModalVerse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4">
+        <div
+          onClick={() => setNoteModalVerse(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 modal-backdrop"
+        >
           <div
-            className="w-full max-w-md rounded-3xl border p-4 sm:p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border p-4 sm:p-5 space-y-4 shadow-2xl modal-sheet"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               color: 'var(--text-primary)',
@@ -1703,6 +1757,8 @@ export function App() {
           chapter={chapterNum}
           mode={settings.mode}
           artwork={characterArt.image}
+          books={books}
+          getBook={getBook}
           verses={currentChapter.verses}
           activeVerse={audioActiveVerse}
           autoPlaySignal={autoPlaySignal}
@@ -1716,7 +1772,8 @@ export function App() {
           }
           onActiveVerseChange={setAudioActiveVerse}
           onRecordResume={(vNum) => recordAudioResume(bookId, chapterNum, vNum, settings.mode)}
-          onChapterComplete={goNextChapter}
+          onNavigateChapter={(bId, ch) => navigateTo(bId, ch)}
+          onCommuteModeChange={setCommuteOpen}
           onClose={() => setShowAudio(false)}
         />
       )}
