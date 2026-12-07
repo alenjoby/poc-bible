@@ -1024,7 +1024,7 @@ export function App() {
       </header>
 
       {/* Tablet/Desktop Split Shell + Main Reading Canvas */}
-      <div className="max-w-7xl mx-auto lg:flex lg:items-start">
+      <div className="max-w-7xl mx-auto tablet-split-shell">
         <TabletSidebar
           books={books}
           mode={settings.mode}
@@ -1930,7 +1930,7 @@ export function App() {
         const refs = getCrossRefs(bookId, chapterNum, v.v);
         return (
           <div
-            className={`fixed left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 w-[min(95vw,560px)] rounded-2xl border shadow-2xl backdrop-blur-md px-3.5 py-3 space-y-2.5 modal-sheet ${
+            className={`fixed left-1/2 -translate-x-1/2 tablet-split-center z-40 w-[min(95vw,560px)] rounded-2xl border shadow-2xl backdrop-blur-md px-3.5 py-3 space-y-2.5 modal-sheet ${
               showAudio ? 'bottom-24' : 'bottom-[max(0.75rem,env(safe-area-inset-bottom))]'
             }`}
             style={{
@@ -2171,7 +2171,7 @@ export function App() {
       {/* Floating Auto-Scroll Control Pill (always reachable without scrolling back to top!) */}
       {autoScrollLevel > 0 && (
         <div
-          className={`fixed left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold ${
+          className={`fixed left-1/2 -translate-x-1/2 tablet-split-center z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold ${
             showAudio ? 'bottom-32' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
           }`}
           style={{
@@ -2207,7 +2207,7 @@ export function App() {
       {/* Slim Guided Reading Plan Bar (only visible inside active Plan mode) */}
       {activePlanContext && !showAudio && autoScrollLevel === 0 && (
         <div
-          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold max-w-[94vw] modal-sheet"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 tablet-split-center z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-xl backdrop-blur-md text-xs font-semibold max-w-[94vw] modal-sheet"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             color: 'var(--text-primary)',

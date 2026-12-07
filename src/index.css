@@ -526,6 +526,36 @@ html, body {
   touch-action: pan-y;
 }
 
+@media (min-width: 768px) and (orientation: landscape) {
+  .tablet-split-shell {
+    display: flex;
+    align-items: flex-start;
+  }
+  .tablet-split-sidebar {
+    display: flex !important;
+    width: 236px !important;
+  }
+  .tablet-split-center {
+    left: calc(50% + 118px) !important;
+    max-width: min(calc(100vw - 260px), 540px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .tablet-split-shell {
+    display: flex;
+    align-items: flex-start;
+  }
+  .tablet-split-sidebar {
+    display: flex !important;
+    width: 264px !important;
+  }
+  .tablet-split-center {
+    left: calc(50% + 132px) !important;
+    max-width: 560px;
+  }
+}
+
 .drawer-slide-in {
   animation: drawerSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
   overscroll-behavior: contain;

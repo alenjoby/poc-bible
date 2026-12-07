@@ -26,7 +26,7 @@ export function TabletSidebar({
 
   return (
     <aside
-      className="hidden lg:flex flex-col w-[264px] shrink-0 sticky top-14 h-[calc(100dvh-3.5rem)] border-r blush-dot-surface matcha-linen-surface"
+      className="hidden tablet-split-sidebar flex-col w-[264px] shrink-0 sticky top-14 h-[calc(100dvh-3.5rem)] border-r blush-dot-surface matcha-linen-surface"
       style={{
         backgroundColor: 'var(--bg-canvas)',
         borderColor: 'var(--border-subtle)',
