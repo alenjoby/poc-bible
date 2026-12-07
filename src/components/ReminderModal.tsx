@@ -21,6 +21,7 @@ import type {
 import {
   getBookJourneyNextStep,
   getPlanNextStep,
+  getThemeNotificationIcon,
   registerPeriodicReminderSync,
   type NotificationPayload,
 } from '../utils/notificationEngine';
@@ -435,11 +436,22 @@ export function ReminderModal({
                 )}
               </div>
               {morningPreview && (
-                <div className="p-2.5 rounded-xl border" style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}>
-                  <div className="font-semibold text-xs">{morningPreview.title}</div>
-                  <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {morningPreview.body}
-                  </p>
+                <div
+                  className="p-2.5 rounded-xl border flex items-start gap-2.5"
+                  style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <img
+                    src={morningPreview.icon || getThemeNotificationIcon(theme)}
+                    alt="Notification theme icon"
+                    className="w-10 h-10 rounded-xl shrink-0 border"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-xs">{morningPreview.title}</div>
+                    <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                      {morningPreview.body}
+                    </p>
+                  </div>
                 </div>
               )}
 

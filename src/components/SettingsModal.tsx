@@ -1,5 +1,5 @@
 import { Sparkles, Type, X } from 'lucide-react';
-import type { MlFont, ReaderSettings, ReadingMode, ThemeId } from '../types';
+import type { MlFont, ReaderSettings, ThemeId } from '../types';
 import { BlushBibleLogoSvg } from './BlushJournalSvgs';
 import { MatchaBibleLogoSvg } from './MatchaSageSvgs';
 
@@ -141,34 +141,6 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
                   {settings.theme === 'matcha' ? 'Active' : 'Try'}
                 </span>
               </button>
-            </div>
-          </div>
-
-          {/* Language Mode */}
-          <div>
-            <label className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Bible Language Mode
-            </label>
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              {(
-                [
-                  { id: 'ml', label: 'മലയാളം (POC)' },
-                  { id: 'en', label: 'English (CPDV)' },
-                ] as { id: ReadingMode; label: string }[]
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => update({ mode: m.id })}
-                  className="py-2.5 px-3 rounded-xl border text-xs font-medium transition"
-                  style={{
-                    backgroundColor: settings.mode === m.id ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                    borderColor: settings.mode === m.id ? 'var(--accent)' : 'var(--border-subtle)',
-                    color: settings.mode === m.id ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
-                >
-                  {m.label}
-                </button>
-              ))}
             </div>
           </div>
 

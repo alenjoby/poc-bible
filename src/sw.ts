@@ -81,14 +81,16 @@ async function showRichNotification(payload: {
   body: string;
   url?: string;
   tag?: string;
+  icon?: string;
 }) {
+  const iconUrl = payload.icon || '/icon-192.png';
   const options: NotificationOptions & {
     renotify?: boolean;
     actions?: { action: string; title: string }[];
   } = {
     body: payload.body,
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: iconUrl,
+    badge: iconUrl,
     tag: payload.tag || 'poc-bible-alert',
     renotify: true,
     data: { url: payload.url || '/' },
@@ -175,8 +177,8 @@ self.addEventListener('periodicsync' as never, (event: ExtendableEvent & { tag?:
         lastNotifiedDate?: string;
         lastEveningNudgeDate?: string;
         lastReadActivityDate?: string;
-        morningPayload?: { title: string; body: string; url: string; tag: string } | null;
-        eveningPayload?: { title: string; body: string; url: string; tag: string } | null;
+        morningPayload?: { title: string; body: string; url: string; tag: string; icon?: string } | null;
+        eveningPayload?: { title: string; body: string; url: string; tag: string; icon?: string } | null;
       };
 
       if (!state?.enabled) return;

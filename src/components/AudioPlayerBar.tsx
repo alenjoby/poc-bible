@@ -10,6 +10,7 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Volume2,
   X,
 } from 'lucide-react';
@@ -101,6 +102,7 @@ export function AudioPlayerBar({
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const [sleepRemainingMins, setSleepRemainingMins] = useState(0);
   const [commuteMode, setCommuteMode] = useState(false);
+  const [showControls, setShowControls] = useState(false);
   const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
   const [chapterCached, setChapterCached] = useState(false);
 
@@ -1237,26 +1239,29 @@ export function AudioPlayerBar({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <button
             onClick={() => setCommuteMode(true)}
-            className="p-2 rounded-full hover:opacity-80 transition"
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:opacity-80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             title="Hands-Free Commute Mode"
+            aria-label="Open Hands-Free Commute Mode"
           >
             <Car className="w-4 h-4" />
           </button>
           <button
             onClick={() => stepVerse(-1)}
-            className="p-2 rounded-full hover:opacity-80 transition"
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:opacity-80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             title="Previous verse"
+            aria-label="Previous verse"
           >
             <SkipBack className="w-4 h-4" />
           </button>
           <button
             onClick={togglePlay}
-            className="p-2.5 rounded-full text-white shadow-sm hover:opacity-90 transition"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-white shadow-sm hover:opacity-90 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             style={{ backgroundColor: 'var(--accent)' }}
             title={playing ? 'Pause' : 'Play'}
+            aria-label={playing ? 'Pause audio' : 'Play audio'}
           >
             {buffering ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -1268,10 +1273,24 @@ export function AudioPlayerBar({
           </button>
           <button
             onClick={() => stepVerse(1)}
-            className="p-2 rounded-full hover:opacity-80 transition"
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:opacity-80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             title="Next verse"
+            aria-label="Next verse"
           >
             <SkipForward className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setShowControls((v) => !v)}
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:opacity-80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            style={{
+              backgroundColor: showControls ? 'var(--accent-soft)' : 'transparent',
+              color: showControls ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+            title="Narrator, speed & sleep timer"
+            aria-label="Toggle narrator, speed and sleep options"
+            aria-expanded={showControls}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
           </button>
           <button
             onClick={() => {
@@ -1279,15 +1298,17 @@ export function AudioPlayerBar({
               onActiveVerseChange(null);
               onClose();
             }}
-            className="p-1.5 rounded-full opacity-70 hover:opacity-100"
+            className="w-9 h-9 flex items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             title="Close audio player"
+            aria-label="Close audio player"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Narrator Selector + Cache, Speed & Sleep */}
+      {/* Expandable Narrator Selector + Cache, Speed & Sleep */}
+      {showControls && (
       <div
         className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t text-xs"
         style={{ borderColor: 'var(--border-subtle)' }}
@@ -1360,6 +1381,7 @@ export function AudioPlayerBar({
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }

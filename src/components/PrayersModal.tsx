@@ -342,35 +342,21 @@ export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, on
                   </div>
 
                   {/* Full Mystery Announcement & Meditation */}
-                  <div
-                    className="p-3 rounded-xl border space-y-1.5"
-                    style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                        {isMl ? 'രഹസ്യ ധ്യാനം' : 'Mystery Meditation'}
-                      </span>
-                      <button
-                        onClick={() =>
-                          speakPrayer(
-                            `med-${currentDecade.num}`,
-                            isMl ? currentDecade.meditationMl : currentDecade.meditationEn
-                          )
-                        }
-                        className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
-                        style={{
-                          backgroundColor: speakingId === `med-${currentDecade.num}` ? 'var(--accent)' : 'var(--bg-surface)',
-                          color: speakingId === `med-${currentDecade.num}` ? '#FFFFFF' : 'var(--text-primary)',
-                        }}
-                      >
-                        <Volume2 className="w-3 h-3" />
-                        {speakingId === `med-${currentDecade.num}` ? 'Stop' : 'Listen'}
-                      </button>
+                  {bead > 0 && (
+                    <div
+                      className="p-3 rounded-xl border space-y-1.5"
+                      style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                          {isMl ? 'രഹസ്യ ധ്യാനം' : 'Mystery Meditation'}
+                        </span>
+                      </div>
+                      <p className={`${isMl ? 'font-ml-noto' : 'font-en-serif'} text-xs sm:text-sm leading-relaxed`}>
+                        {isMl ? currentDecade.meditationMl : currentDecade.meditationEn}
+                      </p>
                     </div>
-                    <p className={`${isMl ? 'font-ml-noto' : 'font-en-serif'} text-xs sm:text-sm leading-relaxed`}>
-                      {isMl ? currentDecade.meditationMl : currentDecade.meditationEn}
-                    </p>
-                  </div>
+                  )}
 
                   {/* Interactive Beads Row */}
                   <div className="flex flex-wrap items-center gap-1.5 py-1">

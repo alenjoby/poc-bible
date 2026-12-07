@@ -172,7 +172,8 @@ export function StudyDrawer({
                   <button
                     key={c}
                     onClick={() => setColorFilter(c)}
-                    className="w-6 h-6 rounded-full border-2 transition"
+                    className="w-8 h-8 rounded-full border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    aria-label={`Filter by ${c}`}
                     style={{
                       backgroundColor: COLOR_DOTS[c],
                       borderColor: colorFilter === c ? 'var(--text-primary)' : 'transparent',

@@ -44,7 +44,7 @@ export function PlansModal({
   onClose,
 }: PlansModalProps) {
   const [tab, setTab] = useState<'plans' | 'memory'>('plans');
-  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(planProgress.activePlanId);
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
 
   const [cardIdx, setCardIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);

@@ -520,6 +520,7 @@ export function App() {
       buildSmartNotificationPayload({
         intent: 'morning',
         mode: settings.mode,
+        theme: settings.theme,
         books,
         planProgress,
         bookJourney,
@@ -527,7 +528,7 @@ export function App() {
         streakCount: streak.count,
         reminder,
       }),
-    [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
+    [settings.mode, settings.theme, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
   );
 
   const eveningNotificationPreview = useMemo(
@@ -535,6 +536,7 @@ export function App() {
       buildSmartNotificationPayload({
         intent: 'evening',
         mode: settings.mode,
+        theme: settings.theme,
         books,
         planProgress,
         bookJourney,
@@ -542,7 +544,7 @@ export function App() {
         streakCount: streak.count,
         reminder,
       }),
-    [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
+    [settings.mode, settings.theme, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]
   );
 
   const sendJourneyNotification = useCallback(async (): Promise<boolean> => {
@@ -554,6 +556,7 @@ export function App() {
     const payload = buildSmartNotificationPayload({
       intent: 'daily',
       mode: settings.mode,
+      theme: settings.theme,
       books,
       planProgress,
       bookJourney,
@@ -563,7 +566,7 @@ export function App() {
     });
     if (!payload) return false;
     return deliverNotification(payload);
-  }, [settings.mode, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]);
+  }, [settings.mode, settings.theme, books, planProgress, bookJourney, dailyVerse, streak.count, reminder]);
 
   // Sync compiled Notification Engine state to Service Worker Cache (for background periodic sync)
   useEffect(() => {
@@ -945,35 +948,39 @@ export function App() {
             </button>
           </div>
 
-          <div className="flex items-center gap-0 sm:gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
               onClick={() => setShowSearch(true)}
-              className="p-1.5 sm:p-2 rounded-full hover:opacity-75 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full hover:opacity-75 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               title="Search"
+              aria-label="Search Bible"
             >
-              <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              <Search className="w-[18px] h-[18px]" />
             </button>
             <button
               onClick={() => setShowAudio((v) => !v)}
-              className="p-1.5 sm:p-2 rounded-full hover:opacity-75 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full hover:opacity-75 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               style={{ color: showAudio ? 'var(--accent)' : undefined }}
               title="Audio Bible"
+              aria-label="Toggle Audio Bible"
             >
-              <Headphones className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              <Headphones className="w-[18px] h-[18px]" />
             </button>
             <button
               onClick={() => setShowStudy(true)}
-              className="p-1.5 sm:p-2 rounded-full hover:opacity-75 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full hover:opacity-75 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               title="Highlights, Bookmarks & Offline"
+              aria-label="Open Highlights, Bookmarks and Offline"
             >
-              <Bookmark className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              <Bookmark className="w-[18px] h-[18px]" />
             </button>
             <button
               onClick={() => setShowSettings(true)}
-              className="p-1.5 sm:p-2 rounded-full hover:opacity-75 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full hover:opacity-75 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               title="Themes & Typography"
+              aria-label="Open Reading Studio settings"
             >
-              <Type className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              <Type className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
@@ -989,7 +996,7 @@ export function App() {
           onSelect={(b, c) => navigateTo(b, c)}
         />
 
-        <main className="flex-1 min-w-0 max-w-3xl mx-auto px-3 sm:px-6 md:px-8 pt-4 sm:pt-6">
+        <main className="flex-1 min-w-0 max-w-3xl mx-auto px-3 sm:px-6 md:px-8 pt-2.5 sm:pt-5">
           <InstallBanner />
 
         {/* One-Tap Resume Listening Card for Busy Working Parents */}
@@ -1034,9 +1041,9 @@ export function App() {
         )}
 
         {/* Strictly Single-Line Quick Bar + Tools Dropdown */}
-        <div ref={toolsMenuRef} className="relative mb-3">
-          <div className="flex items-center gap-1.5 sm:gap-2 pb-1.5">
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={toolsMenuRef} className="relative mb-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 pb-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent_100%)]">
               <button
                 onClick={() => setShowSituations(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
@@ -1087,19 +1094,6 @@ export function App() {
                 )}
                 {isMl ? 'ഫോക്കസ്' : 'Focus'}
               </button>
-              <button
-                onClick={() => setShowReminder(true)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
-                style={{
-                  backgroundColor: reminder.enabled ? 'var(--accent-soft)' : isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)',
-                  borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
-                  color: reminder.enabled ? 'var(--accent)' : 'var(--text-secondary)',
-                }}
-                title="Daily Verse Notifications & Lock Screen Info"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                {reminder.enabled ? 'Daily Alert ON' : 'Daily Alert'}
-              </button>
             </div>
 
             <button
@@ -1107,7 +1101,7 @@ export function App() {
               className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 transition"
               style={{
                 backgroundColor:
-                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive || reminder.enabled
                     ? 'var(--accent-soft)'
                     : isBlush
                       ? '#FFFFFF'
@@ -1115,19 +1109,20 @@ export function App() {
                         ? '#FCFDF9'
                         : 'var(--bg-surface)',
                 borderColor:
-                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive || reminder.enabled
                     ? 'var(--accent)'
                     : 'var(--border-subtle)',
                 color:
-                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive || reminder.enabled
                     ? 'var(--accent)'
                     : 'var(--text-secondary)',
               }}
               aria-expanded={showToolsMenu}
-              title="Reading tools & display options"
+              aria-label="More reading tools and alerts"
+              title="Reading tools & daily alerts"
             >
               <span>{isMl ? 'കൂടുതൽ' : 'More'}</span>
-              {(autoScrollLevel > 0 || wakeLockActive) && (
+              {(autoScrollLevel > 0 || wakeLockActive || reminder.enabled) && (
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
               )}
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showToolsMenu ? 'rotate-180' : ''}`} />
@@ -1144,10 +1139,29 @@ export function App() {
               }}
             >
               <button
+                onClick={() => {
+                  setShowToolsMenu(false);
+                  setShowReminder(true);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
+                style={{
+                  backgroundColor: reminder.enabled ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: reminder.enabled ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <Bell className="w-3.5 h-3.5" />
+                  Daily Alert
+                </span>
+                <span className="font-semibold">{reminder.enabled ? 'ON' : 'Off'}</span>
+              </button>
+
+              <button
                 onClick={() =>
                   setAutoScrollLevel((l) => AUTO_SCROLL_SPEEDS[(AUTO_SCROLL_SPEEDS.indexOf(l) + 1) % 4])
                 }
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
                 style={{
                   backgroundColor: autoScrollLevel > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   borderColor: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--border-subtle)',
@@ -1165,7 +1179,7 @@ export function App() {
 
               <button
                 onClick={() => void toggleWakeLock()}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
                 style={{
                   backgroundColor: wakeLockActive ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   borderColor: wakeLockActive ? 'var(--accent)' : 'var(--border-subtle)',
@@ -1179,35 +1193,9 @@ export function App() {
                 <span className="font-semibold">{wakeLockActive ? 'ON' : 'Off'}</span>
               </button>
 
-              <div
-                className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium"
-                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-              >
-                <span>Font Size</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setSettings({ ...settings, fontSize: Math.max(14, settings.fontSize - 1) })}
-                    className="px-2 py-1 rounded-lg border text-xs font-semibold hover:opacity-80"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    A-
-                  </button>
-                  <span className="px-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    {settings.fontSize}
-                  </span>
-                  <button
-                    onClick={() => setSettings({ ...settings, fontSize: Math.min(26, settings.fontSize + 1) })}
-                    className="px-2 py-1 rounded-lg border text-xs font-semibold hover:opacity-80"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    A+
-                  </button>
-                </div>
-              </div>
-
               <button
                 onClick={() => setShowArtInSettings()}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
                 style={{
                   backgroundColor: settings.showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   borderColor: settings.showArt ? 'var(--accent)' : 'var(--border-subtle)',
@@ -1224,30 +1212,22 @@ export function App() {
           )}
         </div>
 
-        {/* Tablet 2-Column Editorial Spread: Today's Word + Sacred Character Artwork */}
+        {/* Compact Editorial Strip: Today's Word + Chapter Emblem (keeps Verse 1 cleanly above the fold) */}
         {((showDailyBanner && dailyVerse) || (settings.showArt && currentMeta)) && (
           <div
-            className={`mb-5 grid grid-cols-1 gap-4 ${
+            className={`mb-3.5 grid grid-cols-1 gap-2.5 ${
               showDailyBanner && dailyVerse && settings.showArt && currentMeta ? 'md:grid-cols-2' : ''
             }`}
           >
             {showDailyBanner && dailyVerse && (
               <div
-                className={`p-4 border relative shadow-xs flex flex-col justify-center ${
-                  isJournalTheme ? 'rounded-3xl pt-5' : 'rounded-2xl'
-                }`}
+                className="px-3.5 py-2.5 rounded-2xl border relative shadow-xs flex flex-col justify-center"
                 style={{
                   backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-daily)',
                   borderColor: 'var(--border-daily)',
-                  ...(isBlush
-                    ? { boxShadow: '0 10px 28px -10px rgba(184, 77, 108, 0.16)' }
-                    : isMatcha
-                      ? { boxShadow: '0 12px 28px -12px rgba(43, 79, 55, 0.15)' }
-                      : { borderLeftWidth: '4px', borderLeftColor: 'var(--accent)' }),
+                  ...(!isJournalTheme ? { borderLeftWidth: '3px', borderLeftColor: 'var(--accent)' } : {}),
                 }}
               >
-                {isBlush && <div className="blush-washi-tape" />}
-                {isMatcha && <div className="matcha-botanical-tab" />}
                 <button
                   onClick={() => {
                     localStorage.setItem(
@@ -1256,14 +1236,21 @@ export function App() {
                     );
                     setShowDailyBanner(false);
                   }}
-                  className="absolute top-3 right-3 p-1 opacity-50 hover:opacity-100"
+                  className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-full opacity-50 hover:opacity-100"
                   title="Dismiss for today"
+                  aria-label="Dismiss today's word"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
-                <div className="flex items-center justify-between gap-2 mb-1.5 pr-6">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                    <Sparkles className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2 mb-1 pr-7">
+                  {isBlush ? (
+                    <BlushPeaceDoveSvg className="w-6 h-5 shrink-0" />
+                  ) : isMatcha ? (
+                    <MatchaOliveMorningSvg className="w-6 h-5 shrink-0" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                  )}
+                  <span className="text-[10px] font-semibold uppercase tracking-wider truncate" style={{ color: 'var(--accent)' }}>
                     {isBlush
                       ? isMl
                         ? `ഇന്നത്തെ സ്നേഹവചനം · ${dailyVerse.theme}`
@@ -1271,39 +1258,28 @@ export function App() {
                       : isMatcha
                         ? isMl
                           ? `പ്രഭാത വചനം · ${dailyVerse.theme}`
-                          : `Morning Herbarium · ${dailyVerse.theme}`
+                          : `Morning Word · ${dailyVerse.theme}`
                         : `Today’s Word · ${dailyVerse.theme}`}
-                  </div>
-                  {isBlush && <BlushPeaceDoveSvg className="w-10 h-7 shrink-0" />}
-                  {isMatcha && <MatchaOliveMorningSvg className="w-11 h-7 shrink-0" />}
+                  </span>
                 </div>
                 <button
                   onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
-                  className="text-left space-y-1 w-full pr-6"
+                  className="text-left w-full pr-4"
                 >
                   {isMl ? (
-                    <>
-                      <p className={`${mlFontClass} text-sm leading-relaxed`}>{dailyVerse.ml}</p>
-                      <p className="text-xs font-medium" style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : 'var(--text-muted)' }}>
-                        {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
-                      </p>
-                    </>
+                    <p className={`${mlFontClass} text-xs leading-relaxed line-clamp-2`}>
+                      {dailyVerse.ml}{' '}
+                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                        · {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
+                      </span>
+                    </p>
                   ) : (
-                    <>
-                      <p className="font-en-serif text-sm italic leading-relaxed">"{dailyVerse.en}"</p>
-                      <p
-                        className={
-                          isBlush
-                            ? 'blush-handwriting-en text-lg font-bold'
-                            : isMatcha
-                              ? 'matcha-heading-en text-xs font-semibold'
-                              : 'text-xs font-medium'
-                        }
-                        style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : 'var(--text-muted)' }}
-                      >
-                        {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
-                      </p>
-                    </>
+                    <p className="font-en-serif text-xs italic leading-relaxed line-clamp-2">
+                      "{dailyVerse.en}"{' '}
+                      <span className="not-italic font-semibold" style={{ color: 'var(--accent)' }}>
+                        · {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
+                      </span>
+                    </p>
                   )}
                 </button>
               </div>
@@ -1312,89 +1288,67 @@ export function App() {
             {settings.showArt && currentMeta && (
               isJournalTheme ? (
                 <div
-                  className="rounded-3xl border p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-xs relative overflow-hidden"
+                  className="rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 shadow-xs relative overflow-hidden"
                   style={{
                     backgroundColor: isBlush ? '#FFFFFF' : '#FCFDF9',
                     borderColor: isBlush ? 'rgba(217, 107, 138, 0.22)' : 'rgba(62, 107, 76, 0.22)',
-                    boxShadow: isBlush
-                      ? '0 10px 28px -12px rgba(184, 77, 108, 0.14)'
-                      : '0 10px 28px -12px rgba(43, 79, 55, 0.12)',
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                      style={
-                        isBlush
-                          ? { backgroundColor: 'rgba(106, 154, 120, 0.14)', color: '#467353' }
-                          : { backgroundColor: 'rgba(194, 133, 50, 0.14)', color: '#8F5E1B' }
-                      }
-                    >
-                      {currentMeta.testament === 'DC'
-                        ? isMl
-                          ? 'ഉത്തരകാനോനികം'
-                          : 'Deuterocanonical'
-                        : currentMeta.testament === 'OT'
-                          ? isMl
-                            ? 'പഴയ നിയമം'
-                            : 'Old Testament'
-                          : isMl
-                            ? 'പുതിയ നിയമം'
-                            : 'New Testament'}
-                    </span>
-                    <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                      style={
-                        isBlush
-                          ? { backgroundColor: '#FFF0F3', color: '#B84D6C' }
-                          : { backgroundColor: '#E7EFE2', color: '#2B4F37' }
-                      }
-                    >
-                      {isMl ? `അധ്യായം ${chapterNum}` : `Ch ${chapterNum}`}
-                    </span>
+                  <div
+                    className={`p-1 rounded-xl border shrink-0 ${isBlush ? 'border-dashed' : ''}`}
+                    style={{
+                      backgroundColor: isBlush ? '#FFF8FA' : '#F3F6EF',
+                      borderColor: isBlush ? 'rgba(217, 107, 138, 0.35)' : 'rgba(62, 107, 76, 0.25)',
+                    }}
+                  >
+                    {isBlush ? (
+                      <BlushChapterStickerSvg category={blushStickerCategory} className="w-10 h-9" />
+                    ) : (
+                      <MatchaChapterEmblemSvg category={blushStickerCategory} className="w-10 h-9" />
+                    )}
                   </div>
-
-                  <div className="flex items-center gap-3.5">
-                    <div
-                      className={`p-1.5 rounded-2xl border shrink-0 transition-transform duration-200 ${
-                        isBlush ? 'border-dashed -rotate-2 hover:rotate-0' : ''
-                      }`}
-                      style={{
-                        backgroundColor: isBlush ? '#FFF8FA' : '#F3F6EF',
-                        borderColor: isBlush ? 'rgba(217, 107, 138, 0.35)' : 'rgba(62, 107, 76, 0.25)',
-                      }}
-                    >
-                      {isBlush ? (
-                        <BlushChapterStickerSvg category={blushStickerCategory} className="w-14 h-12" />
-                      ) : (
-                        <MatchaChapterEmblemSvg category={blushStickerCategory} className="w-14 h-12" />
-                      )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: isBlush ? '#467353' : '#8F5E1B' }}
+                      >
+                        {currentMeta.testament === 'DC'
+                          ? isMl
+                            ? 'ഉത്തരകാനോനികം'
+                            : 'Deuterocanonical'
+                          : currentMeta.testament === 'OT'
+                            ? isMl
+                              ? 'പഴയ നിയമം'
+                              : 'Old Testament'
+                            : isMl
+                              ? 'പുതിയ നിയമം'
+                              : 'New Testament'}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`${
-                          isMl
-                            ? `${mlFontClass} text-base sm:text-lg`
-                            : isBlush
-                              ? 'blush-heading-en text-2xl sm:text-[26px]'
-                              : 'matcha-heading-en text-lg sm:text-xl'
-                        } font-bold leading-snug line-clamp-2`}
-                        style={{ color: isBlush ? '#3A2D2E' : '#1F2A22' }}
-                      >
-                        {isMl ? characterArt.characterMl : characterArt.characterEn}
-                      </div>
-                      <div
-                        className="text-xs mt-1 truncate"
-                        style={{ color: isBlush ? '#8E7478' : '#526356' }}
-                      >
-                        {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
-                      </div>
+                    <div
+                      className={`${
+                        isMl
+                          ? `${mlFontClass} text-sm`
+                          : isBlush
+                            ? 'blush-heading-en text-xl'
+                            : 'matcha-heading-en text-base'
+                      } font-bold leading-tight truncate`}
+                      style={{ color: isBlush ? '#3A2D2E' : '#1F2A22' }}
+                    >
+                      {isMl ? characterArt.characterMl : characterArt.characterEn}
+                    </div>
+                    <div
+                      className="text-[11px] truncate"
+                      style={{ color: isBlush ? '#8E7478' : '#526356' }}
+                    >
+                      {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
                     </div>
                   </div>
                 </div>
               ) : (
                 <div
-                  className="rounded-3xl overflow-hidden border relative h-40 sm:h-48 md:h-full md:min-h-[168px] shadow-sm"
+                  className="rounded-2xl overflow-hidden border relative h-24 sm:h-28 shadow-xs"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
                   <img
@@ -1535,7 +1489,6 @@ export function App() {
               const isJumpHighlighted = highlightedJumpVerse === v.v;
               const isCompared = comparedVerses.has(v.v);
               const hlBg = hl ? `var(--hl-${hl})` : undefined;
-              const refs = isSelected ? getCrossRefs(bookId, chapterNum, v.v) : [];
               const versePhrases = phraseHighlights.filter(
                 (p) => p.key === key && p.lang === settings.mode
               );
@@ -1683,7 +1636,7 @@ export function App() {
                           ) : isMatcha ? (
                             <div className="matcha-herbarium-note px-3.5 py-2.5 mt-2">
                               <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: '#3E6B4C' }}>
-                                {isMl ? 'ധ്യാനക്കുറിപ്പ്' : 'Botanical Margin Note'}
+                                {isMl ? 'ധ്യാനക്കുറിപ്പ്' : 'Reflection'}
                               </div>
                               <p
                                 className={isMl ? 'font-ml-noto text-sm leading-relaxed' : 'font-en-serif italic text-[15px] leading-relaxed'}
@@ -1701,199 +1654,13 @@ export function App() {
                                 color: 'var(--text-secondary)',
                               }}
                             >
-                              <span className="font-semibold" style={{ color: 'var(--accent)' }}>Note: </span>
+                              <span className="font-semibold" style={{ color: 'var(--accent)' }}>Reflection: </span>
                               {note.text}
                             </div>
                           )
                         )}
                       </div>
                     </div>
-
-                    {/* Inline Verse Action Bar */}
-                    {isSelected && (
-                      <div
-                        className="mt-2.5 pt-2.5 border-t space-y-2.5 verse-action-reveal"
-                        style={{ borderColor: 'var(--border-subtle)' }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {selectedPhrase && (
-                          <div className="text-[11px]" style={{ color: 'var(--accent)' }}>
-                            Tap a color to highlight selected phrase: "{selectedPhrase.slice(0, 40)}
-                            {selectedPhrase.length > 40 ? '...' : ''}"
-                          </div>
-                        )}
-
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            {HIGHLIGHT_OPTIONS.map((opt) => {
-                              const pastelMap: Record<HighlightColor, string> = {
-                                gold: '#FDE68A',
-                                sage: '#A7E8BD',
-                                rose: '#FFB6CB',
-                                sky: '#D8CCFF',
-                              };
-                              const matchaMap: Record<HighlightColor, string> = {
-                                gold: '#E3BA62',
-                                sage: '#84B891',
-                                rose: '#D98672',
-                                sky: '#92B2C6',
-                              };
-                              const dotColor = isBlush ? pastelMap[opt.id] : isMatcha ? matchaMap[opt.id] : opt.bg;
-                              const isActiveDot = !selectedPhrase && hl === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  onClick={() => {
-                                    navigator.vibrate?.(10);
-                                    if (selectedPhrase) {
-                                      addPhraseHighlight(
-                                        bookId,
-                                        chapterNum,
-                                        v.v,
-                                        selectedPhrase,
-                                        opt.id,
-                                        settings.mode
-                                      );
-                                      triggerHighlightAnim(key);
-                                      setSelectedPhrase('');
-                                      window.getSelection()?.removeAllRanges();
-                                    } else {
-                                      const nextColor = hl === opt.id ? null : opt.id;
-                                      setHighlight(key, nextColor);
-                                      if (nextColor) triggerHighlightAnim(key);
-                                    }
-                                  }}
-                                  className={`w-6 h-6 rounded-full border-2 transition hover:scale-110 ${
-                                    isActiveDot ? 'swatch-dot-active' : ''
-                                  }`}
-                                  style={{
-                                    backgroundColor: dotColor,
-                                    borderColor: isActiveDot ? 'var(--text-primary)' : isBlush ? '#FFFFFF' : 'transparent',
-                                    boxShadow: isBlush ? '0 2px 6px rgba(184, 77, 108, 0.16)' : undefined,
-                                  }}
-                                  title={
-                                    selectedPhrase
-                                      ? `Highlight selected phrase in ${opt.label}`
-                                      : `Highlight verse ${opt.label}`
-                                  }
-                                />
-                              );
-                            })}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1 text-xs font-medium">
-                            <button
-                              onClick={() =>
-                                setComparedVerses((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(v.v)) next.delete(v.v);
-                                  else next.add(v.v);
-                                  return next;
-                                })
-                              }
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{
-                                backgroundColor: isCompared ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                                color: isCompared ? 'var(--accent)' : 'var(--text-primary)',
-                              }}
-                              title="Compare in other language"
-                            >
-                              <Languages className="w-3.5 h-3.5" />
-                              {isMl ? 'EN' : 'ML'}
-                            </button>
-
-                            <button
-                              onClick={() =>
-                                toggleBookmark(
-                                  bookId,
-                                  chapterNum,
-                                  v.v,
-                                  `${isMl ? currentMeta?.mlName : currentMeta?.enName} ${chapterNum}:${v.v}`
-                                )
-                              }
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{
-                                backgroundColor: isBookmarked ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                                color: isBookmarked ? 'var(--accent)' : 'var(--text-primary)',
-                              }}
-                            >
-                              <Bookmark className="w-3.5 h-3.5" />
-                              {isBookmarked ? 'Saved' : 'Save'}
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setEditingNote(note?.text ?? '');
-                                setNoteModalVerse(v);
-                              }}
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{ backgroundColor: 'var(--bg-elevated)' }}
-                            >
-                              <StickyNote className="w-3.5 h-3.5" />
-                              Note
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setAudioActiveVerse(v.v);
-                                setShowAudio(true);
-                                setAutoPlaySignal((s) => s + 1);
-                              }}
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{ backgroundColor: 'var(--bg-elevated)' }}
-                            >
-                              <Headphones className="w-3.5 h-3.5" />
-                              Listen
-                            </button>
-
-                            <button
-                              onClick={() => setCardVerse(v)}
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{ backgroundColor: 'var(--bg-elevated)' }}
-                            >
-                              <ImageIcon className="w-3.5 h-3.5" />
-                              Share
-                            </button>
-
-                            <button
-                              onClick={() => copyVerse(v)}
-                              className="px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:opacity-80"
-                              style={{ backgroundColor: 'var(--bg-elevated)' }}
-                              title="Copy verse & link"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {refs.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                            <span className="flex items-center gap-1 font-semibold" style={{ color: 'var(--text-muted)' }}>
-                              <Link2 className="w-3 h-3" />
-                              Cross-Refs:
-                            </span>
-                            {refs.map((r) => (
-                              <button
-                                key={`${r.bookId}-${r.chapter}-${r.verse}`}
-                                onClick={() => {
-                                  setReturnOrigin({
-                                    bookId,
-                                    chapter: chapterNum,
-                                    verse: v.v,
-                                    label: `${isMl ? currentMeta?.mlAbbr : currentMeta?.enAbbr} ${chapterNum}:${v.v}`,
-                                  });
-                                  navigateTo(r.bookId, r.chapter, r.verse, false);
-                                }}
-                                className="px-2 py-0.5 rounded-full font-medium transition hover:opacity-85"
-                                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                              >
-                                {isMl ? r.labelMl : r.labelEn}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
 
                   {titlesByAfter.get(idx)?.map((t, tIdx) => (
@@ -1963,6 +1730,217 @@ export function App() {
         </footer>
       </main>
       </div>
+
+      {/* Floating Bottom Sheet Verse Action Bar (zero layout shift!) */}
+      {selectedVerse && currentMeta && (() => {
+        const v = selectedVerse;
+        const key = `${bookId}:${chapterNum}:${v.v}`;
+        const hl = highlights[key];
+        const note = notes[key];
+        const isBookmarked = bookmarks.some(
+          (b) => b.bookId === bookId && b.chapter === chapterNum && b.verse === v.v
+        );
+        const isCompared = comparedVerses.has(v.v);
+        const refs = getCrossRefs(bookId, chapterNum, v.v);
+        return (
+          <div
+            className={`fixed left-1/2 -translate-x-1/2 lg:left-[calc(50%+140px)] z-40 w-[min(95vw,560px)] rounded-2xl border shadow-2xl backdrop-blur-md px-3.5 py-3 space-y-2.5 modal-sheet ${
+              showAudio ? 'bottom-24' : 'bottom-[max(0.75rem,env(safe-area-inset-bottom))]'
+            }`}
+            style={{
+              backgroundColor: isBlush ? '#FFFBF6' : isMatcha ? '#FCFDF9' : 'var(--bg-elevated)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-bold truncate" style={{ color: 'var(--accent)' }}>
+                  {isMl ? currentMeta.mlName : currentMeta.enName} {chapterNum}:{v.v}
+                </span>
+                {selectedPhrase && (
+                  <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    "{selectedPhrase.slice(0, 26)}{selectedPhrase.length > 26 ? '...' : ''}"
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {HIGHLIGHT_OPTIONS.map((opt) => {
+                  const pastelMap: Record<HighlightColor, string> = {
+                    gold: '#FDE68A',
+                    sage: '#A7E8BD',
+                    rose: '#FFB6CB',
+                    sky: '#D8CCFF',
+                  };
+                  const matchaMap: Record<HighlightColor, string> = {
+                    gold: '#E3BA62',
+                    sage: '#84B891',
+                    rose: '#D98672',
+                    sky: '#92B2C6',
+                  };
+                  const dotColor = isBlush ? pastelMap[opt.id] : isMatcha ? matchaMap[opt.id] : opt.bg;
+                  const isActiveDot = !selectedPhrase && hl === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => {
+                        navigator.vibrate?.(10);
+                        if (selectedPhrase) {
+                          addPhraseHighlight(bookId, chapterNum, v.v, selectedPhrase, opt.id, settings.mode);
+                          triggerHighlightAnim(key);
+                          setSelectedPhrase('');
+                          window.getSelection()?.removeAllRanges();
+                        } else {
+                          const nextColor = hl === opt.id ? null : opt.id;
+                          setHighlight(key, nextColor);
+                          if (nextColor) triggerHighlightAnim(key);
+                        }
+                      }}
+                      className={`w-8 h-8 rounded-full border-2 transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                        isActiveDot ? 'swatch-dot-active' : ''
+                      }`}
+                      style={{
+                        backgroundColor: dotColor,
+                        borderColor: isActiveDot ? 'var(--text-primary)' : isBlush ? '#FFFFFF' : 'transparent',
+                        boxShadow: isBlush ? '0 2px 6px rgba(184, 77, 108, 0.16)' : undefined,
+                      }}
+                      aria-label={`Highlight ${opt.label}`}
+                      title={selectedPhrase ? `Highlight phrase ${opt.label}` : `Highlight verse ${opt.label}`}
+                    />
+                  );
+                })}
+                <button
+                  onClick={() => {
+                    setSelectedVerse(null);
+                    setSelectedPhrase('');
+                  }}
+                  className="w-8 h-8 flex items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  aria-label="Close verse actions"
+                  title="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-xs font-medium">
+              <button
+                onClick={() =>
+                  setComparedVerses((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(v.v)) next.delete(v.v);
+                    else next.add(v.v);
+                    return next;
+                  })
+                }
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{
+                  backgroundColor: isCompared ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: isCompared ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: isCompared ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <Languages className="w-3.5 h-3.5" />
+                {isMl ? 'EN' : 'ML'}
+              </button>
+
+              <button
+                onClick={() =>
+                  toggleBookmark(
+                    bookId,
+                    chapterNum,
+                    v.v,
+                    `${isMl ? currentMeta.mlName : currentMeta.enName} ${chapterNum}:${v.v}`
+                  )
+                }
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{
+                  backgroundColor: isBookmarked ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: isBookmarked ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: isBookmarked ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                {isBookmarked ? 'Saved' : 'Save'}
+              </button>
+
+              <button
+                onClick={() => {
+                  setEditingNote(note?.text ?? '');
+                  setNoteModalVerse(v);
+                }}
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <StickyNote className="w-3.5 h-3.5" />
+                Note
+              </button>
+
+              <button
+                onClick={() => {
+                  setAudioActiveVerse(v.v);
+                  setShowAudio(true);
+                  setAutoPlaySignal((s) => s + 1);
+                  setSelectedVerse(null);
+                }}
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                Listen
+              </button>
+
+              <button
+                onClick={() => setCardVerse(v)}
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Share
+              </button>
+
+              <button
+                onClick={() => copyVerse(v)}
+                className="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                aria-label="Copy verse"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy
+              </button>
+            </div>
+
+            {refs.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap pt-1 border-t [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[11px]" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span className="flex items-center gap-1 font-semibold shrink-0" style={{ color: 'var(--text-muted)' }}>
+                  <Link2 className="w-3 h-3" />
+                  Refs:
+                </span>
+                {refs.map((r) => (
+                  <button
+                    key={`${r.bookId}-${r.chapter}-${r.verse}`}
+                    onClick={() => {
+                      setReturnOrigin({
+                        bookId,
+                        chapter: chapterNum,
+                        verse: v.v,
+                        label: `${isMl ? currentMeta.mlAbbr : currentMeta.enAbbr} ${chapterNum}:${v.v}`,
+                      });
+                      setSelectedVerse(null);
+                      navigateTo(r.bookId, r.chapter, r.verse, false);
+                    }}
+                    className="px-2.5 py-1 rounded-full font-medium shrink-0 transition hover:opacity-85"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    {isMl ? r.labelMl : r.labelEn}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Floating Auto-Scroll Control Pill (always reachable without scrolling back to top!) */}
       {autoScrollLevel > 0 && (
@@ -2113,7 +2091,7 @@ export function App() {
                       : ''
                 }`}
               >
-                {isBlush ? 'My Little Reflection' : isMatcha ? 'Botanical Margin Note' : 'Note'} · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
+                {isBlush ? 'My Little Reflection' : 'Reflection'} · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
               </h3>
               <button onClick={() => setNoteModalVerse(null)} className="p-1 rounded-full">
                 <X className="w-4 h-4" />

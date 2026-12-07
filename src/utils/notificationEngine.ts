@@ -5,6 +5,7 @@ import type {
   DailyReminderSettings,
   PlanProgressState,
   ReadingMode,
+  ThemeId,
 } from '../types';
 
 export interface DailyVerseResolved {
@@ -29,6 +30,14 @@ export interface NotificationPayload {
   tag: string;
   targetLabel: string;
   progressSummary?: string;
+  icon?: string;
+  theme?: ThemeId;
+}
+
+export function getThemeNotificationIcon(theme: ThemeId = 'paper'): string {
+  const valid: ThemeId[] = ['paper', 'sepia', 'slate', 'amoled', 'blush', 'matcha'];
+  const safe = valid.includes(theme) ? theme : 'paper';
+  return `/icons/notif-${safe}.png`;
 }
 
 export interface SyncedNotificationState {
@@ -153,6 +162,7 @@ export function getBookJourneyNextStep(
 export function buildSmartNotificationPayload(params: {
   intent: 'morning' | 'evening' | 'daily';
   mode: ReadingMode;
+  theme?: ThemeId;
   books: BookMeta[];
   planProgress: PlanProgressState;
   bookJourney: BookJourney | null;
@@ -160,8 +170,11 @@ export function buildSmartNotificationPayload(params: {
   streakCount: number;
   reminder: DailyReminderSettings;
 }): NotificationPayload | null {
-  const { intent, mode, books, planProgress, bookJourney, dailyVerse, streakCount, reminder } = params;
+  const { intent, mode, theme = 'paper', books, planProgress, bookJourney, dailyVerse, streakCount, reminder } = params;
   const isMl = mode === 'ml';
+  const icon = getThemeNotificationIcon(theme);
+  const isBlush = theme === 'blush';
+  const isMatcha = theme === 'matcha';
 
   const planStep =
     reminder.planRemindersEnabled !== false
@@ -181,7 +194,11 @@ export function buildSmartNotificationPayload(params: {
         kind: 'evening',
         title: isMl
           ? `ഇന്നത്തെ പദ്ധതി പൂർത്തിയാക്കാം · ദിനം ${planStep.nextDay}`
-          : `Finish Today's Reading · ${planStep.plan.titleEn}`,
+          : isBlush
+            ? `A Little Evening Reading · ${planStep.plan.titleEn}`
+            : isMatcha
+              ? `Evening Quiet · ${planStep.plan.titleEn}`
+              : `Finish Today's Reading · ${planStep.plan.titleEn}`,
         body: isMl
           ? `${bookLabel} ${planStep.nextChapter} വായിക്കാൻ ബാക്കിയുണ്ട് (${planStep.leftCount} അധ്യായങ്ങൾ ശേഷിക്കുന്നു). ${streakCount} ദിവസത്തെ തുടർച്ച നിലനിർത്താം!`
           : `${bookLabel} ${planStep.nextChapter} is waiting (Day ${planStep.nextDay} · ${planStep.leftCount} chapters left). Keep your ${streakCount}-day streak alive!`,
@@ -189,6 +206,8 @@ export function buildSmartNotificationPayload(params: {
         tag: 'poc-bible-evening-nudge',
         targetLabel: `${bookLabel} ${planStep.nextChapter}`,
         progressSummary: `${planStep.doneCount}/${planStep.totalCount} chapters`,
+        icon,
+        theme,
       };
     }
 
@@ -198,7 +217,11 @@ export function buildSmartNotificationPayload(params: {
         kind: 'evening',
         title: isMl
           ? `${bookLabel} പൂർത്തിയാക്കാൻ സമയമായി`
-          : `Continue ${bookLabel} Tonight`,
+          : isBlush
+            ? `A Sweet Chapter Before Bed · ${bookLabel}`
+            : isMatcha
+              ? `Peaceful Reading Tonight · ${bookLabel}`
+              : `Continue ${bookLabel} Tonight`,
         body: isMl
           ? `അധ്യായം ${journeyStep.nextChapter} വായിച്ച് ഉറങ്ങാം (${journeyStep.doneCount}/${journeyStep.totalChapters} പൂർത്തിയായി).`
           : `Read ${bookLabel} Ch ${journeyStep.nextChapter} before bed (${journeyStep.doneCount}/${journeyStep.totalChapters} done · ${journeyStep.leftCount} left).`,
@@ -206,6 +229,8 @@ export function buildSmartNotificationPayload(params: {
         tag: 'poc-bible-evening-nudge',
         targetLabel: `${bookLabel} ${journeyStep.nextChapter}`,
         progressSummary: `${journeyStep.doneCount}/${journeyStep.totalChapters} chapters`,
+        icon,
+        theme,
       };
     }
 
@@ -215,11 +240,17 @@ export function buildSmartNotificationPayload(params: {
         kind: 'evening',
         title: isMl
           ? `രാത്രി വചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
-          : `Evening Reflection · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+          : isBlush
+            ? `Evening Little Reflection · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+            : isMatcha
+              ? `Evening Stillness · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+              : `Evening Reflection · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
         body: isMl ? dailyVerse.ml : dailyVerse.en,
         url: `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${mode}`,
         tag: 'poc-bible-evening-nudge',
         targetLabel: `${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+        icon,
+        theme,
       };
     }
     return null;
@@ -233,7 +264,11 @@ export function buildSmartNotificationPayload(params: {
         kind: 'plan',
         title: isMl
           ? `തുടരുക: ${planStep.plan.titleMl} · ദിനം ${planStep.nextDay}`
-          : `${planStep.plan.titleEn} · Day ${planStep.nextDay}`,
+          : isBlush
+            ? `Journal Reading · ${planStep.plan.titleEn} (Day ${planStep.nextDay})`
+            : isMatcha
+              ? `Morning Reading · ${planStep.plan.titleEn} (Day ${planStep.nextDay})`
+              : `${planStep.plan.titleEn} · Day ${planStep.nextDay}`,
         body: isMl
           ? `ഇന്നത്തെ വായന: ${bookLabel} ${planStep.nextChapter} (${planStep.doneCount}/${planStep.totalCount} പൂർത്തിയായി, ഇനി ${planStep.leftCount} അധ്യായങ്ങൾ ബാക്കി).`
           : `Today's reading: ${bookLabel} ${planStep.nextChapter} (${planStep.doneCount}/${planStep.totalCount} done · ${planStep.leftCount} left to finish).`,
@@ -241,6 +276,8 @@ export function buildSmartNotificationPayload(params: {
         tag: 'poc-bible-journey-daily',
         targetLabel: `${bookLabel} ${planStep.nextChapter}`,
         progressSummary: `${planStep.doneCount}/${planStep.totalCount} chapters`,
+        icon,
+        theme,
       };
     }
 
@@ -250,7 +287,11 @@ export function buildSmartNotificationPayload(params: {
         kind: 'book',
         title: isMl
           ? `${bookLabel} യാത്ര · ${journeyStep.doneCount}/${journeyStep.totalChapters}`
-          : `Finish ${bookLabel} · ${journeyStep.doneCount}/${journeyStep.totalChapters} Chapters`,
+          : isBlush
+            ? `Your ${bookLabel} Journal · ${journeyStep.doneCount}/${journeyStep.totalChapters}`
+            : isMatcha
+              ? `Continue ${bookLabel} in Stillness · ${journeyStep.doneCount}/${journeyStep.totalChapters}`
+              : `Finish ${bookLabel} · ${journeyStep.doneCount}/${journeyStep.totalChapters} Chapters`,
         body: isMl
           ? `അധ്യായം ${journeyStep.nextChapter} മുതൽ വായന തുടരുക. ഈ പുസ്തകം പൂർത്തിയാക്കാൻ ഇനി ${journeyStep.leftCount} അധ്യായങ്ങൾ കൂടി.`
           : `Pick up at ${bookLabel} Ch ${journeyStep.nextChapter}. ${journeyStep.leftCount} chapters left to complete your ${bookLabel} journey!`,
@@ -258,6 +299,8 @@ export function buildSmartNotificationPayload(params: {
         tag: 'poc-bible-journey-daily',
         targetLabel: `${bookLabel} ${journeyStep.nextChapter}`,
         progressSummary: `${journeyStep.doneCount}/${journeyStep.totalChapters} chapters`,
+        icon,
+        theme,
       };
     }
   }
@@ -268,12 +311,20 @@ export function buildSmartNotificationPayload(params: {
     return {
       kind: 'daily',
       title: isMl
-        ? `ഇന്നത്തെ വചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
-        : `Today's Word · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+        ? isBlush
+          ? `ഇന്നത്തെ സ്നേഹവചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+          : `ഇന്നത്തെ വചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+        : isBlush
+          ? `Your Little Word · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+          : isMatcha
+            ? `Morning Stillness · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+            : `Today's Word · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
       body: isMl ? dailyVerse.ml : dailyVerse.en,
       url: `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${mode}`,
       tag: 'poc-bible-daily-word',
       targetLabel: `${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+      icon,
+      theme,
     };
   }
 
@@ -287,13 +338,14 @@ export async function deliverNotification(payload: NotificationPayload): Promise
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg && 'showNotification' in reg) {
+      const iconUrl = payload.icon || getThemeNotificationIcon(payload.theme);
       const options: NotificationOptions & {
         renotify?: boolean;
         actions?: { action: string; title: string }[];
       } = {
         body: payload.body,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: iconUrl,
+        badge: iconUrl,
         tag: payload.tag,
         renotify: true,
         data: { url: payload.url },
@@ -306,9 +358,10 @@ export async function deliverNotification(payload: NotificationPayload): Promise
       return true;
     }
 
+    const iconUrl = payload.icon || getThemeNotificationIcon(payload.theme);
     const n = new Notification(payload.title, {
       body: payload.body,
-      icon: '/icon-192.png',
+      icon: iconUrl,
       tag: payload.tag,
     });
     n.onclick = () => {
