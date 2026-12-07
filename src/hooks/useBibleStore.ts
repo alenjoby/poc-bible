@@ -173,6 +173,8 @@ export function useBibleStore() {
   useEffect(() => {
     if (audioResume) {
       localStorage.setItem(STORAGE_KEYS.audioResume, JSON.stringify(audioResume));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.audioResume);
     }
   }, [audioResume]);
 
@@ -490,6 +492,10 @@ export function useBibleStore() {
     }
   }, []);
 
+  const dismissAudioResume = useCallback(() => {
+    setAudioResume(null);
+  }, []);
+
   return {
     books,
     loadingManifest,
@@ -511,6 +517,7 @@ export function useBibleStore() {
     recordPosition,
     audioResume,
     recordAudioResume,
+    dismissAudioResume,
     streak,
     reminder,
     setReminder,

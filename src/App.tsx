@@ -135,6 +135,7 @@ export function App() {
     recordPosition,
     audioResume,
     recordAudioResume,
+    dismissAudioResume,
     streak,
     reminder,
     setReminder,
@@ -222,12 +223,32 @@ export function App() {
   const [cardVerse, setCardVerse] = useState<Verse | null>(null);
   const [prayerMode, setPrayerMode] = useState(false);
   const [commuteOpen, setCommuteOpen] = useState(false);
+  const [showToolsMenu, setShowToolsMenu] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   const [chapterDir, setChapterDir] = useState<'next' | 'prev'>('next');
   const [activePlanSession, setActivePlanSession] = useState<{ planId: string; day: number } | null>(
     initialParams.plan ? { planId: initialParams.plan, day: initialParams.day } : null
   );
 
   // Reading Ergonomics: Auto-Scroll + Keep Screen On (Wake Lock)
+  useEffect(() => {
+    if (!showToolsMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+        setShowToolsMenu(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowToolsMenu(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showToolsMenu]);
+
   const [autoScrollLevel, setAutoScrollLevel] = useState<0 | 1 | 2 | 3>(0);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
@@ -959,10 +980,10 @@ export function App() {
         {/* One-Tap Resume Listening Card for Busy Working Parents */}
         {audioResume && resumeBookMeta && !showAudio && (
           <div
-            className="mb-4 p-3 rounded-2xl border flex items-center justify-between gap-3"
+            className="mb-4 p-3 rounded-2xl border flex items-center justify-between gap-2.5"
             style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
                 Resume Listening
               </div>
@@ -971,136 +992,213 @@ export function App() {
                 {audioResume.chapter}:{audioResume.verse}
               </div>
             </div>
-            <button
-              onClick={handleResumeAudio}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-white text-xs font-semibold shrink-0 transition hover:opacity-90"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              <Play className="w-3.5 h-3.5" />
-              Listen
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={handleResumeAudio}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-white text-xs font-semibold transition hover:opacity-90"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <Play className="w-3.5 h-3.5" />
+                Listen
+              </button>
+              <button
+                onClick={dismissAudioResume}
+                className="p-2 rounded-full border transition hover:opacity-80"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-muted)',
+                }}
+                title="Dismiss Resume Listening"
+                aria-label="Dismiss Resume Listening"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Quick Devotional, Situations & Ergonomics Strip */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto md:flex-wrap pb-3 mb-3">
-          <button
-            onClick={() => setShowSituations(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            <Compass className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            {isMl ? 'സാഹചര്യങ്ങൾ' : 'Situations'}
-          </button>
-          <button
-            onClick={() => setShowPrayers(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {isBlush ? (
-              <BlushRosaryMiniSvg className="w-4 h-4 shrink-0" />
-            ) : (
-              <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            )}
-            {isMl ? 'ജപമാല' : 'Rosary'}
-          </button>
-          <button
-            onClick={() => setShowPlans(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {isBlush ? (
-              <BlushPlanNotebookSvg className="w-4 h-4 shrink-0" />
-            ) : (
-              <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            )}
-            {isMl ? 'പദ്ധതി' : 'Plans'}
-          </button>
-          <button
-            onClick={() => setPrayerMode(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-            style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
-            {isBlush ? (
-              <BlushCrossHeartSvg className="w-4 h-4 shrink-0" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            )}
-            {isMl ? 'ഫോക്കസ്' : 'Focus'}
-          </button>
-          <button
-            onClick={() =>
-              setAutoScrollLevel((l) => AUTO_SCROLL_SPEEDS[(AUTO_SCROLL_SPEEDS.indexOf(l) + 1) % 4])
-            }
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
-            style={{
-              backgroundColor: autoScrollLevel > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--border-subtle)',
-              color: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-            title="Hands-free Auto-Scroll"
-          >
-            <ScrollText className="w-3.5 h-3.5" />
-            {autoScrollLevel === 0 ? 'Auto-Scroll' : `Scroll ${autoScrollLevel}x`}
-          </button>
-          <button
-            onClick={() => void toggleWakeLock()}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
-            style={{
-              backgroundColor: wakeLockActive ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: wakeLockActive ? 'var(--accent)' : 'var(--border-subtle)',
-              color: wakeLockActive ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-            title="Keep screen awake while reading"
-          >
-            <Sun className="w-3.5 h-3.5" />
-            {wakeLockActive ? 'Awake ON' : 'Keep Awake'}
-          </button>
-          <div
-            className="flex items-center rounded-full border shrink-0 overflow-hidden"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          >
+        {/* Strictly Single-Line Quick Bar + Tools Dropdown */}
+        <div ref={toolsMenuRef} className="relative mb-3">
+          <div className="flex items-center gap-1.5 sm:gap-2 pb-1.5">
+            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <button
+                onClick={() => setShowSituations(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <Compass className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                {isMl ? 'സാഹചര്യങ്ങൾ' : 'Situations'}
+              </button>
+              <button
+                onClick={() => setShowPrayers(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                {isBlush ? (
+                  <BlushRosaryMiniSvg className="w-4 h-4 shrink-0" />
+                ) : (
+                  <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                )}
+                {isMl ? 'ജപമാല' : 'Rosary'}
+              </button>
+              <button
+                onClick={() => setShowPlans(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                {isBlush ? (
+                  <BlushPlanNotebookSvg className="w-4 h-4 shrink-0" />
+                ) : (
+                  <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                )}
+                {isMl ? 'പദ്ധതി' : 'Plans'}
+              </button>
+              <button
+                onClick={() => setPrayerMode(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                {isBlush ? (
+                  <BlushCrossHeartSvg className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                )}
+                {isMl ? 'ഫോക്കസ്' : 'Focus'}
+              </button>
+              <button
+                onClick={() => setShowReminder(true)}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
+                style={{
+                  backgroundColor: reminder.enabled ? 'var(--accent-soft)' : isBlush ? '#FFFFFF' : 'var(--bg-surface)',
+                  borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: reminder.enabled ? 'var(--accent)' : 'var(--text-secondary)',
+                }}
+                title="Daily Verse Notifications & Lock Screen Info"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {reminder.enabled ? 'Daily Alert ON' : 'Daily Alert'}
+              </button>
+            </div>
+
             <button
-              onClick={() => setSettings({ ...settings, fontSize: Math.max(14, settings.fontSize - 1) })}
-              className="px-2.5 py-1.5 text-xs font-semibold hover:opacity-75"
-              title="Decrease font size"
+              onClick={() => setShowToolsMenu((v) => !v)}
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 transition"
+              style={{
+                backgroundColor:
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                    ? 'var(--accent-soft)'
+                    : isBlush
+                      ? '#FFFFFF'
+                      : 'var(--bg-surface)',
+                borderColor:
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                    ? 'var(--accent)'
+                    : 'var(--border-subtle)',
+                color:
+                  showToolsMenu || autoScrollLevel > 0 || wakeLockActive
+                    ? 'var(--accent)'
+                    : 'var(--text-secondary)',
+              }}
+              aria-expanded={showToolsMenu}
+              title="Reading tools & display options"
             >
-              A-
-            </button>
-            <button
-              onClick={() => setSettings({ ...settings, fontSize: Math.min(26, settings.fontSize + 1) })}
-              className="px-2.5 py-1.5 text-xs font-semibold border-l hover:opacity-75"
-              style={{ borderColor: 'var(--border-subtle)' }}
-              title="Increase font size"
-            >
-              A+
+              <span>{isMl ? 'കൂടുതൽ' : 'More'}</span>
+              {(autoScrollLevel > 0 || wakeLockActive) && (
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showToolsMenu ? 'rotate-180' : ''}`} />
             </button>
           </div>
-          <button
-            onClick={() => setShowArtInSettings()}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
-            style={{
-              backgroundColor: settings.showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: settings.showArt ? 'var(--accent)' : 'var(--border-subtle)',
-              color: settings.showArt ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            {settings.showArt ? 'Art ON' : 'Art OFF'}
-          </button>
-          <button
-            onClick={() => setShowReminder(true)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
-            style={{
-              backgroundColor: reminder.enabled ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
-              color: reminder.enabled ? 'var(--accent)' : 'var(--text-secondary)',
-            }}
-            title="Daily Verse Notifications & Lock Screen Info"
-          >
-            <Bell className="w-3.5 h-3.5" />
-            {reminder.enabled ? 'Daily Alert ON' : 'Daily Alert'}
-          </button>
+
+          {showToolsMenu && (
+            <div
+              className="absolute right-0 top-full mt-1.5 z-30 w-64 rounded-2xl border p-3 shadow-xl space-y-2 modal-sheet"
+              style={{
+                backgroundColor: isBlush ? '#FFFBF6' : 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <button
+                onClick={() =>
+                  setAutoScrollLevel((l) => AUTO_SCROLL_SPEEDS[(AUTO_SCROLL_SPEEDS.indexOf(l) + 1) % 4])
+                }
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                style={{
+                  backgroundColor: autoScrollLevel > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: autoScrollLevel > 0 ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <ScrollText className="w-3.5 h-3.5" />
+                  Auto-Scroll
+                </span>
+                <span className="font-semibold">
+                  {autoScrollLevel === 0 ? 'Off' : `${autoScrollLevel}x`}
+                </span>
+              </button>
+
+              <button
+                onClick={() => void toggleWakeLock()}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                style={{
+                  backgroundColor: wakeLockActive ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: wakeLockActive ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: wakeLockActive ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <Sun className="w-3.5 h-3.5" />
+                  Keep Screen Awake
+                </span>
+                <span className="font-semibold">{wakeLockActive ? 'ON' : 'Off'}</span>
+              </button>
+
+              <div
+                className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <span>Font Size</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setSettings({ ...settings, fontSize: Math.max(14, settings.fontSize - 1) })}
+                    className="px-2 py-1 rounded-lg border text-xs font-semibold hover:opacity-80"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    A-
+                  </button>
+                  <span className="px-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    {settings.fontSize}
+                  </span>
+                  <button
+                    onClick={() => setSettings({ ...settings, fontSize: Math.min(26, settings.fontSize + 1) })}
+                    className="px-2 py-1 rounded-lg border text-xs font-semibold hover:opacity-80"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    A+
+                  </button>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowArtInSettings()}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition"
+                style={{
+                  backgroundColor: settings.showArt ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: settings.showArt ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: settings.showArt ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Chapter Art
+                </span>
+                <span className="font-semibold">{settings.showArt ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Tablet 2-Column Editorial Spread: Today's Word + Sacred Character Artwork */}
