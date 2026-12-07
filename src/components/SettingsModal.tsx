@@ -1,6 +1,7 @@
 import { Sparkles, Type, X } from 'lucide-react';
 import type { MlFont, ReaderSettings, ReadingMode, ThemeId } from '../types';
 import { BlushBibleLogoSvg } from './BlushJournalSvgs';
+import { MatchaBibleLogoSvg } from './MatchaSageSvgs';
 
 interface SettingsModalProps {
   settings: ReaderSettings;
@@ -66,8 +67,8 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
               ))}
             </div>
 
-            {/* Designer Journal Theme */}
-            <div className="mt-3">
+            {/* Designer Journal Themes */}
+            <div className="mt-3 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
                 <Sparkles className="w-3 h-3" style={{ color: 'var(--accent)' }} />
                 Journal Editions
@@ -103,6 +104,41 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
                   }}
                 >
                   {settings.theme === 'blush' ? 'Active' : 'Try'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => update({ theme: 'matcha' })}
+                className="w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition"
+                style={{
+                  backgroundColor: '#F3F6EF',
+                  backgroundImage:
+                    'linear-gradient(rgba(62, 107, 76, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(62, 107, 76, 0.045) 1px, transparent 1px)',
+                  backgroundSize: '18px 18px',
+                  color: '#1F2A22',
+                  borderColor: settings.theme === 'matcha' ? '#3E6B4C' : 'rgba(62, 107, 76, 0.26)',
+                  boxShadow: settings.theme === 'matcha' ? '0 0 0 2px #3E6B4C' : 'none',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <MatchaBibleLogoSvg className="w-8 h-8 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold leading-tight" style={{ color: '#2B4F37' }}>
+                      Matcha Sage
+                    </div>
+                    <div className="text-[11px] truncate" style={{ color: '#4C5E50' }}>
+                      Botanical linen paper, Fraunces serif & herbarium margin notes
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                  style={{
+                    backgroundColor: settings.theme === 'matcha' ? '#3E6B4C' : '#E7EFE2',
+                    color: settings.theme === 'matcha' ? '#FFFFFF' : '#2B4F37',
+                  }}
+                >
+                  {settings.theme === 'matcha' ? 'Active' : 'Try'}
                 </span>
               </button>
             </div>

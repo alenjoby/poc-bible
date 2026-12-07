@@ -4,6 +4,7 @@ import { MEMORY_VERSES, READING_PLANS } from '../data/readingPlans';
 import type { BookData, BookJourney, BookMeta, PlanProgressState, ReadingMode, ThemeId } from '../types';
 import { getBookJourneyNextStep } from '../utils/notificationEngine';
 import { BlushPlanNotebookSvg } from './BlushJournalSvgs';
+import { MatchaHerbariumBookSvg } from './MatchaSageSvgs';
 
 interface PlansModalProps {
   books: BookMeta[];
@@ -135,10 +136,20 @@ export function PlansModal({
           <div className="flex items-center gap-2">
             {theme === 'blush' ? (
               <BlushPlanNotebookSvg className="w-6 h-6 shrink-0" />
+            ) : theme === 'matcha' ? (
+              <MatchaHerbariumBookSvg className="w-6 h-6 shrink-0" />
             ) : (
               <BookMarked className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             )}
-            <h2 className={`font-semibold text-base ${theme === 'blush' && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
+            <h2
+              className={`font-semibold text-base ${
+                theme === 'blush' && !isMl
+                  ? 'blush-heading-en text-2xl'
+                  : theme === 'matcha' && !isMl
+                    ? 'matcha-heading-en text-lg'
+                    : ''
+              }`}
+            >
               {isMl ? 'വായനാ പദ്ധതികളും മനഃപാഠവും' : 'Reading Plans & Memory'}
             </h2>
           </div>

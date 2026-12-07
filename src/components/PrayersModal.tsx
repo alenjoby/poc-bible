@@ -12,6 +12,7 @@ import {
 } from '../data/prayers';
 import type { ReadingMode, ThemeId } from '../types';
 import { BlushPrayerCandleSvg, BlushRosaryMiniSvg } from './BlushJournalSvgs';
+import { MatchaRosaryMiniSvg, MatchaSanctuaryLampSvg } from './MatchaSageSvgs';
 
 interface PrayersModalProps {
   mode: ReadingMode;
@@ -23,6 +24,7 @@ interface PrayersModalProps {
 
 export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, onClose }: PrayersModalProps) {
   const isBlush = theme === 'blush';
+  const isMatcha = theme === 'matcha';
   const [tab, setTab] = useState<'rosary' | 'prayers' | 'stations'>('rosary');
   const [mystery, setMystery] = useState<RosaryMystery>(() => getTodaysMystery());
   // decadeIdx: -1 = Introductory Prayers (Creed + 1 Our Father + 3 Hail Marys + Glory Be), 0..4 = 5 Decades, 5 = Closing (Hail Holy Queen + Concluding)
@@ -135,13 +137,24 @@ export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, on
           <div className="flex items-center gap-2">
             {isBlush ? (
               <BlushRosaryMiniSvg className="w-6 h-6 shrink-0" />
+            ) : isMatcha ? (
+              <MatchaRosaryMiniSvg className="w-6 h-6 shrink-0" />
             ) : (
               <HeartHandshake className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             )}
-            <h2 className={`font-semibold text-base ${isBlush && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
+            <h2
+              className={`font-semibold text-base ${
+                isBlush && !isMl
+                  ? 'blush-heading-en text-2xl'
+                  : isMatcha && !isMl
+                    ? 'matcha-heading-en text-lg'
+                    : ''
+              }`}
+            >
               {isMl ? 'പ്രാർത്ഥനകളും ജപമാലയും' : 'Catholic Prayers & Rosary'}
             </h2>
             {isBlush && <BlushPrayerCandleSvg className="w-6 h-6 shrink-0 opacity-90" />}
+            {isMatcha && <MatchaSanctuaryLampSvg className="w-6 h-6 shrink-0 opacity-90" />}
           </div>
           <button
             onClick={() => {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { SITUATIONS } from '../data/situations';
 import type { BookData, ReadingMode, ThemeId } from '../types';
 import { BlushCrossHeartSvg } from './BlushJournalSvgs';
+import { MatchaBotanicalHeartSvg } from './MatchaSageSvgs';
 
 interface SituationsModalProps {
   mode: ReadingMode;
@@ -14,6 +15,7 @@ interface SituationsModalProps {
 
 export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClose }: SituationsModalProps) {
   const isBlush = theme === 'blush';
+  const isMatcha = theme === 'matcha';
   const [selectedTopicId, setSelectedTopicId] = useState(SITUATIONS[0].id);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const isMl = mode === 'ml';
@@ -60,10 +62,20 @@ export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClos
           <div className="flex items-center gap-2">
             {isBlush ? (
               <BlushCrossHeartSvg className="w-6 h-6 shrink-0" />
+            ) : isMatcha ? (
+              <MatchaBotanicalHeartSvg className="w-6 h-6 shrink-0" />
             ) : (
               <Compass className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             )}
-            <h2 className={`font-semibold text-base ${isBlush && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
+            <h2
+              className={`font-semibold text-base ${
+                isBlush && !isMl
+                  ? 'blush-heading-en text-2xl'
+                  : isMatcha && !isMl
+                    ? 'matcha-heading-en text-lg'
+                    : ''
+              }`}
+            >
               {isMl ? 'സാഹചര്യങ്ങൾക്കുള്ള വചനങ്ങൾ' : 'Verses for Every Moment'}
             </h2>
           </div>

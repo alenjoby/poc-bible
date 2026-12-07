@@ -2,6 +2,7 @@ import { Bookmark, Check, DownloadCloud, FileDown, FileUp, Highlighter, StickyNo
 import { useMemo, useRef, useState } from 'react';
 import type { BookMeta, BookmarkItem, HighlightColor, NoteItem, PhraseHighlight, ThemeId } from '../types';
 import { BlushPlanNotebookSvg } from './BlushJournalSvgs';
+import { MatchaHerbariumBookSvg } from './MatchaSageSvgs';
 
 interface StudyDrawerProps {
   theme?: ThemeId;
@@ -102,9 +103,22 @@ export function StudyDrawer({
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-2.5">
             {theme === 'blush' && <BlushPlanNotebookSvg className="w-7 h-7 shrink-0" />}
+            {theme === 'matcha' && <MatchaHerbariumBookSvg className="w-7 h-7 shrink-0" />}
             <div>
-              <h2 className={`font-semibold text-base ${theme === 'blush' ? 'blush-heading-en text-2xl leading-none' : ''}`}>
-                {theme === 'blush' ? 'My Bible Journal' : 'My Study & Offline'}
+              <h2
+                className={`font-semibold text-base ${
+                  theme === 'blush'
+                    ? 'blush-heading-en text-2xl leading-none'
+                    : theme === 'matcha'
+                      ? 'matcha-heading-en text-lg leading-none'
+                      : ''
+                }`}
+              >
+                {theme === 'blush'
+                  ? 'My Bible Journal'
+                  : theme === 'matcha'
+                    ? 'Herbarium & Study'
+                    : 'My Study & Offline'}
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 {streakCount} day streak · {totalHighlightsCount} highlights · {bookmarks.length} bookmarks

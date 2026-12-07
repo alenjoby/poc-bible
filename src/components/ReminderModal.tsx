@@ -25,6 +25,7 @@ import {
   type NotificationPayload,
 } from '../utils/notificationEngine';
 import { BlushPeaceDoveSvg } from './BlushJournalSvgs';
+import { MatchaOliveMorningSvg } from './MatchaSageSvgs';
 
 interface ReminderModalProps {
   reminder: DailyReminderSettings;
@@ -166,11 +167,21 @@ export function ReminderModal({
           <div className="flex items-center gap-2">
             {theme === 'blush' ? (
               <BlushPeaceDoveSvg className="w-8 h-6 shrink-0" />
+            ) : theme === 'matcha' ? (
+              <MatchaOliveMorningSvg className="w-8 h-6 shrink-0" />
             ) : (
               <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             )}
             <div>
-              <h2 className={`font-semibold text-base leading-tight ${theme === 'blush' && !isMl ? 'blush-heading-en text-2xl' : ''}`}>
+              <h2
+                className={`font-semibold text-base leading-tight ${
+                  theme === 'blush' && !isMl
+                    ? 'blush-heading-en text-2xl'
+                    : theme === 'matcha' && !isMl
+                      ? 'matcha-heading-en text-lg'
+                      : ''
+                }`}
+              >
                 {isMl ? 'സ്മാർട്ട് അലേർട്ട് എഞ്ചിൻ' : 'Smart Notification Engine'}
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>

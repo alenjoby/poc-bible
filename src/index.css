@@ -283,6 +283,103 @@
   background-color: transparent !important;
 }
 
+/* MATCHA SAGE HERBARIUM THEME (Botanical Linen & Devotional) */
+[data-theme="matcha"] {
+  --bg-canvas: #F3F6EF;
+  --bg-surface: #E7EFE2;
+  --bg-elevated: #FCFDF9;
+  --bg-daily: #EAF2E5;
+  --border-daily: rgba(62, 107, 76, 0.25);
+  --text-primary: #1F2A22;
+  --text-secondary: #4C5E50;
+  --text-muted: #7C8F80;
+  --accent: #3E6B4C;
+  --accent-soft: rgba(62, 107, 76, 0.14);
+  --border-subtle: rgba(62, 107, 76, 0.22);
+  --hl-gold: rgba(227, 186, 98, 0.34);
+  --hl-sage: rgba(132, 184, 145, 0.32);
+  --hl-rose: rgba(217, 134, 114, 0.26);
+  --hl-sky: rgba(146, 178, 198, 0.3);
+}
+
+[data-theme="matcha"] body,
+[data-theme="matcha"] .font-ui {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-theme="matcha"] body,
+[data-theme="matcha"] .matcha-linen-surface {
+  background-color: #F3F6EF;
+  background-image:
+    linear-gradient(rgba(62, 107, 76, 0.036) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 107, 76, 0.036) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+[data-theme="matcha"] .font-en-serif {
+  font-family: 'Source Serif 4', Georgia, serif;
+}
+
+[data-theme="matcha"] .font-ml-noto,
+[data-theme="matcha"] .font-ml-manjari {
+  font-family: 'Noto Serif Malayalam', 'Noto Sans Malayalam', serif;
+}
+
+[data-theme="matcha"] .matcha-heading-en {
+  font-family: 'Fraunces', Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+[data-theme="matcha"] .modal-sheet,
+[data-theme="matcha"] .drawer-slide-in {
+  background-image:
+    linear-gradient(rgba(62, 107, 76, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 107, 76, 0.025) 1px, transparent 1px);
+  background-size: 28px 28px;
+  border-color: rgba(62, 107, 76, 0.25) !important;
+  box-shadow: 0 24px 60px -16px rgba(31, 42, 34, 0.22);
+}
+
+.matcha-botanical-tab {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 84px;
+  height: 16px;
+  background: rgba(62, 107, 76, 0.16);
+  border-left: 1px solid rgba(62, 107, 76, 0.28);
+  border-right: 1px solid rgba(62, 107, 76, 0.28);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.matcha-herbarium-note {
+  background-color: #F6F4E8;
+  border: 1px solid rgba(62, 107, 76, 0.22);
+  border-left: 4px solid #3E6B4C;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(43, 79, 55, 0.08);
+  animation: actionBarReveal 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="matcha"] .matcha-hl-gold {
+  background-image: linear-gradient(104deg, rgba(227, 186, 98, 0) 0%, rgba(227, 186, 98, 0.34) 3%, rgba(238, 204, 126, 0.36) 97%, rgba(227, 186, 98, 0) 100%) !important;
+  background-color: transparent !important;
+}
+[data-theme="matcha"] .matcha-hl-sage {
+  background-image: linear-gradient(102deg, rgba(132, 184, 145, 0) 0%, rgba(132, 184, 145, 0.3) 3%, rgba(154, 204, 166, 0.34) 97%, rgba(132, 184, 145, 0) 100%) !important;
+  background-color: transparent !important;
+}
+[data-theme="matcha"] .matcha-hl-rose {
+  background-image: linear-gradient(103deg, rgba(217, 134, 114, 0) 0%, rgba(217, 134, 114, 0.25) 3%, rgba(217, 134, 114, 0.29) 97%, rgba(217, 134, 114, 0) 100%) !important;
+  background-color: transparent !important;
+}
+[data-theme="matcha"] .matcha-hl-sky {
+  background-image: linear-gradient(102deg, rgba(146, 178, 198, 0) 0%, rgba(146, 178, 198, 0.28) 3%, rgba(164, 196, 214, 0.32) 97%, rgba(146, 178, 198, 0) 100%) !important;
+  background-color: transparent !important;
+}
+
 html, body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
