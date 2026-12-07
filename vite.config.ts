@@ -40,7 +40,7 @@ export default defineConfig({
         theme_color: '#8B2635',
         background_color: '#FAF7F2',
         display: 'standalone',
-        orientation: 'portrait-primary',
+        orientation: 'any',
         scope: '/',
         start_url: '/',
         shortcuts: [
