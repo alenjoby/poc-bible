@@ -4,6 +4,7 @@ import { SITUATIONS } from '../data/situations';
 import type { BookData, ReadingMode, ThemeId } from '../types';
 import { BlushCrossHeartSvg } from './BlushJournalSvgs';
 import { MatchaBotanicalHeartSvg } from './MatchaSageSvgs';
+import { OxfordShieldCrossSvg } from './OxfordNavySvgs';
 
 interface SituationsModalProps {
   mode: ReadingMode;
@@ -16,6 +17,7 @@ interface SituationsModalProps {
 export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClose }: SituationsModalProps) {
   const isBlush = theme === 'blush';
   const isMatcha = theme === 'matcha';
+  const isOxford = theme === 'oxford';
   const [selectedTopicId, setSelectedTopicId] = useState(SITUATIONS[0].id);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const isMl = mode === 'ml';
@@ -64,6 +66,8 @@ export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClos
               <BlushCrossHeartSvg className="w-6 h-6 shrink-0" />
             ) : isMatcha ? (
               <MatchaBotanicalHeartSvg className="w-6 h-6 shrink-0" />
+            ) : isOxford ? (
+              <OxfordShieldCrossSvg className="w-6 h-6 shrink-0" />
             ) : (
               <Compass className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             )}
@@ -73,7 +77,9 @@ export function SituationsModal({ mode, theme = 'paper', getBook, onJump, onClos
                   ? 'blush-heading-en text-2xl'
                   : isMatcha && !isMl
                     ? 'matcha-heading-en text-lg'
-                    : ''
+                    : isOxford && !isMl
+                      ? 'oxford-heading-en text-xl'
+                      : ''
               }`}
             >
               {isMl ? 'സാഹചര്യങ്ങൾക്കുള്ള വചനങ്ങൾ' : 'Verses for Every Moment'}

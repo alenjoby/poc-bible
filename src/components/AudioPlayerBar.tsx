@@ -24,6 +24,7 @@ import {
 } from '../utils/audioStitcher';
 import { BlushPrayerCandleSvg, BlushSprigDividerSvg } from './BlushJournalSvgs';
 import { MatchaBranchDividerSvg, MatchaSanctuaryLampSvg } from './MatchaSageSvgs';
+import { OxfordRuleDividerSvg, OxfordSanctuaryLampSvg } from './OxfordNavySvgs';
 
 const FALLBACK_VOICES: EdgeVoice[] = [
   { id: 'ml-IN-SobhanaNeural', name: 'Sobhana (Kerala)', lang: 'ml', gender: 'Female', region: 'Kerala', provider: 'edge' },
@@ -1001,26 +1002,29 @@ export function AudioPlayerBar({
   const currentVerseObj = displayVerses.find((v) => v.v === activeVerse) ?? displayVerses[0];
   const isBlush = theme === 'blush';
   const isMatcha = theme === 'matcha';
+  const isOxford = theme === 'oxford';
 
   if (commuteMode) {
     return (
       <div
         className={`fixed inset-0 z-50 flex flex-col justify-between p-5 sm:p-10 select-none modal-backdrop ${
-          isBlush ? 'blush-dot-surface' : isMatcha ? 'matcha-linen-surface' : ''
+          isBlush ? 'blush-dot-surface' : isMatcha ? 'matcha-linen-surface' : isOxford ? 'oxford-ruled-surface' : ''
         }`}
         style={
           isBlush
             ? { backgroundColor: '#FFFBF6', color: '#3A2D2E' }
             : isMatcha
               ? { backgroundColor: '#F3F6EF', color: '#1F2A22' }
-              : { backgroundColor: '#0C0D10', color: '#F5F2EB' }
+              : isOxford
+                ? { backgroundColor: '#0D1524', color: '#F1EFEA' }
+                : { backgroundColor: '#0C0D10', color: '#F5F2EB' }
         }
       >
         <div className="flex items-center justify-between">
           <div>
             <div
               className="text-xs uppercase tracking-widest font-semibold"
-              style={{ color: isBlush ? '#D96B8A' : isMatcha ? '#3E6B4C' : '#D49B54' }}
+              style={{ color: isBlush ? '#D96B8A' : isMatcha ? '#3E6B4C' : isOxford ? '#C5A059' : '#D49B54' }}
             >
               Hands-Free Listening Mode
               {sleepRemainingMins > 0 ? ` · Sleep in ${sleepRemainingMins}m` : ''}
@@ -1031,7 +1035,9 @@ export function AudioPlayerBar({
                   ? 'blush-heading-en text-2xl sm:text-3xl'
                   : isMatcha && mode === 'en'
                     ? 'matcha-heading-en text-xl sm:text-2xl'
-                    : ''
+                    : isOxford && mode === 'en'
+                      ? 'oxford-heading-en text-2xl sm:text-3xl'
+                      : ''
               }`}
             >
               {displayTitle} {displayChapter}
@@ -1045,7 +1051,9 @@ export function AudioPlayerBar({
                 ? 'bg-[#FFF0F3] text-[#B84D6C] border border-[#D96B8A]/30'
                 : isMatcha
                   ? 'bg-[#E7EFE2] text-[#2B4F37] border border-[#3E6B4C]/30'
-                  : 'bg-white/10 hover:bg-white/20'
+                  : isOxford
+                    ? 'bg-[#162238] text-[#E2C483] border border-[#C5A059]/35'
+                    : 'bg-white/10 hover:bg-white/20'
             }`}
           >
             <Minimize2 className="w-4 h-4" />
@@ -1054,17 +1062,33 @@ export function AudioPlayerBar({
         </div>
 
         <div className="my-auto max-w-2xl mx-auto text-center px-2 space-y-3 overflow-y-auto max-h-[55dvh] w-full">
-          {isBlush || isMatcha ? (
+          {isBlush || isMatcha || isOxford ? (
             <div
               className="relative rounded-3xl border px-6 py-7 shadow-lg"
               style={{
-                backgroundColor: isBlush ? '#FFFFFF' : '#FCFDF9',
-                borderColor: isBlush ? 'rgba(217,107,138,0.25)' : 'rgba(62,107,76,0.25)',
+                backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : '#131D31',
+                borderColor: isBlush
+                  ? 'rgba(217,107,138,0.25)'
+                  : isMatcha
+                    ? 'rgba(62,107,76,0.25)'
+                    : 'rgba(197,160,89,0.28)',
               }}
             >
-              {isBlush ? <div className="blush-washi-tape" /> : <div className="matcha-botanical-tab" />}
+              {isBlush ? (
+                <div className="blush-washi-tape" />
+              ) : isMatcha ? (
+                <div className="matcha-botanical-tab" />
+              ) : (
+                <div className="oxford-brass-tab" />
+              )}
               <div className="flex justify-center mb-2">
-                {isBlush ? <BlushPrayerCandleSvg className="w-10 h-10" /> : <MatchaSanctuaryLampSvg className="w-10 h-10" />}
+                {isBlush ? (
+                  <BlushPrayerCandleSvg className="w-10 h-10" />
+                ) : isMatcha ? (
+                  <MatchaSanctuaryLampSvg className="w-10 h-10" />
+                ) : (
+                  <OxfordSanctuaryLampSvg className="w-10 h-10" />
+                )}
               </div>
               {currentVerseObj && (
                 <p className={`${mode === 'ml' ? 'font-ml-noto' : 'font-en-serif'} text-lg sm:text-2xl leading-relaxed`}>
@@ -1072,7 +1096,13 @@ export function AudioPlayerBar({
                 </p>
               )}
               <div className="flex justify-center mt-4">
-                {isBlush ? <BlushSprigDividerSvg className="w-32 h-4" /> : <MatchaBranchDividerSvg className="w-36 h-4" />}
+                {isBlush ? (
+                  <BlushSprigDividerSvg className="w-32 h-4" />
+                ) : isMatcha ? (
+                  <MatchaBranchDividerSvg className="w-36 h-4" />
+                ) : (
+                  <OxfordRuleDividerSvg className="w-40 h-5" />
+                )}
               </div>
             </div>
           ) : (
@@ -1096,7 +1126,9 @@ export function AudioPlayerBar({
                   ? 'bg-[#FFFFFF] text-[#B84D6C] border border-[#D96B8A]/30 shadow-xs'
                   : isMatcha
                     ? 'bg-[#FCFDF9] text-[#2B4F37] border border-[#3E6B4C]/30 shadow-xs'
-                    : 'bg-white/10 hover:bg-white/20'
+                    : isOxford
+                      ? 'bg-[#131D31] text-[#E2C483] border border-[#C5A059]/35 shadow-xs'
+                      : 'bg-white/10 hover:bg-white/20'
               }`}
               title="Previous verse"
             >
@@ -1110,7 +1142,10 @@ export function AudioPlayerBar({
                   ? 'linear-gradient(135deg, #E87D9C, #D15B7E)'
                   : isMatcha
                     ? 'linear-gradient(135deg, #4E825E, #2E573C)'
-                    : 'var(--accent)',
+                    : isOxford
+                      ? 'linear-gradient(135deg, #D4AF6A, #A8843F)'
+                      : 'var(--accent)',
+                color: isOxford ? '#0D1524' : '#FFFFFF',
               }}
               title={playing ? 'Pause' : 'Play'}
             >
@@ -1129,7 +1164,9 @@ export function AudioPlayerBar({
                   ? 'bg-[#FFFFFF] text-[#B84D6C] border border-[#D96B8A]/30 shadow-xs'
                   : isMatcha
                     ? 'bg-[#FCFDF9] text-[#2B4F37] border border-[#3E6B4C]/30 shadow-xs'
-                    : 'bg-white/10 hover:bg-white/20'
+                    : isOxford
+                      ? 'bg-[#131D31] text-[#E2C483] border border-[#C5A059]/35 shadow-xs'
+                      : 'bg-white/10 hover:bg-white/20'
               }`}
               title="Next verse"
             >
@@ -1149,7 +1186,9 @@ export function AudioPlayerBar({
                 ? 'bg-[#FFF0F3] text-[#B84D6C] border border-[#D96B8A]/30'
                 : isMatcha
                   ? 'bg-[#E7EFE2] text-[#2B4F37] border border-[#3E6B4C]/30'
-                  : 'bg-white/10 hover:bg-white/15'
+                  : isOxford
+                    ? 'bg-[#162238] text-[#E2C483] border border-[#C5A059]/35'
+                    : 'bg-white/10 hover:bg-white/15'
             }`}
           >
             Next Chapter

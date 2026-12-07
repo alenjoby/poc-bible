@@ -40,7 +40,7 @@ export interface BookData {
 }
 
 export type ReadingMode = 'ml' | 'en';
-export type ThemeId = 'paper' | 'sepia' | 'slate' | 'amoled' | 'blush' | 'matcha';
+export type ThemeId = 'paper' | 'sepia' | 'slate' | 'amoled' | 'blush' | 'matcha' | 'oxford';
 export type MlFont = 'noto' | 'manjari';
 export type HighlightColor = 'gold' | 'sage' | 'rose' | 'sky';
 

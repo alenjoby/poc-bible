@@ -13,6 +13,7 @@ import {
 import type { ReadingMode, ThemeId } from '../types';
 import { BlushPrayerCandleSvg, BlushRosaryMiniSvg } from './BlushJournalSvgs';
 import { MatchaRosaryMiniSvg, MatchaSanctuaryLampSvg } from './MatchaSageSvgs';
+import { OxfordRosaryMiniSvg, OxfordSanctuaryLampSvg } from './OxfordNavySvgs';
 
 interface PrayersModalProps {
   mode: ReadingMode;
@@ -25,6 +26,7 @@ interface PrayersModalProps {
 export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, onClose }: PrayersModalProps) {
   const isBlush = theme === 'blush';
   const isMatcha = theme === 'matcha';
+  const isOxford = theme === 'oxford';
   const [tab, setTab] = useState<'rosary' | 'prayers' | 'stations'>('rosary');
   const [mystery, setMystery] = useState<RosaryMystery>(() => getTodaysMystery());
   // decadeIdx: -1 = Introductory Prayers (Creed + 1 Our Father + 3 Hail Marys + Glory Be), 0..4 = 5 Decades, 5 = Closing (Hail Holy Queen + Concluding)
@@ -139,6 +141,8 @@ export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, on
               <BlushRosaryMiniSvg className="w-6 h-6 shrink-0" />
             ) : isMatcha ? (
               <MatchaRosaryMiniSvg className="w-6 h-6 shrink-0" />
+            ) : isOxford ? (
+              <OxfordRosaryMiniSvg className="w-6 h-6 shrink-0" />
             ) : (
               <HeartHandshake className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             )}
@@ -148,13 +152,16 @@ export function PrayersModal({ mode, theme = 'paper', narratorMl, narratorEn, on
                   ? 'blush-heading-en text-2xl'
                   : isMatcha && !isMl
                     ? 'matcha-heading-en text-lg'
-                    : ''
+                    : isOxford && !isMl
+                      ? 'oxford-heading-en text-xl'
+                      : ''
               }`}
             >
               {isMl ? 'പ്രാർത്ഥനകളും ജപമാലയും' : 'Catholic Prayers & Rosary'}
             </h2>
             {isBlush && <BlushPrayerCandleSvg className="w-6 h-6 shrink-0 opacity-90" />}
             {isMatcha && <MatchaSanctuaryLampSvg className="w-6 h-6 shrink-0 opacity-90" />}
+            {isOxford && <OxfordSanctuaryLampSvg className="w-6 h-6 shrink-0 opacity-90" />}
           </div>
           <button
             onClick={() => {

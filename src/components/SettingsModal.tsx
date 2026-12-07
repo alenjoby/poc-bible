@@ -2,6 +2,7 @@ import { Sparkles, Type, X } from 'lucide-react';
 import type { MlFont, ReaderSettings, ReadingMode, ThemeId } from '../types';
 import { BlushBibleLogoSvg } from './BlushJournalSvgs';
 import { MatchaBibleLogoSvg } from './MatchaSageSvgs';
+import { OxfordBibleLogoSvg } from './OxfordNavySvgs';
 
 interface SettingsModalProps {
   settings: ReaderSettings;
@@ -139,6 +140,41 @@ export function SettingsModal({ settings, onChange, onClose }: SettingsModalProp
                   }}
                 >
                   {settings.theme === 'matcha' ? 'Active' : 'Try'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => update({ theme: 'oxford' })}
+                className="w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition"
+                style={{
+                  backgroundColor: '#0D1524',
+                  backgroundImage:
+                    'linear-gradient(rgba(197, 160, 89, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(197, 160, 89, 0.03) 1px, transparent 1px)',
+                  backgroundSize: '18px 18px',
+                  color: '#F1EFEA',
+                  borderColor: settings.theme === 'oxford' ? '#C5A059' : 'rgba(197, 160, 89, 0.28)',
+                  boxShadow: settings.theme === 'oxford' ? '0 0 0 2px #C5A059' : 'none',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <OxfordBibleLogoSvg className="w-8 h-8 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold leading-tight" style={{ color: '#E2C483' }}>
+                      Oxford Navy
+                    </div>
+                    <div className="text-[11px] truncate" style={{ color: '#94A3B8' }}>
+                      Archival midnight navy, antique brass rule & Cormorant editorial serif
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                  style={{
+                    backgroundColor: settings.theme === 'oxford' ? '#C5A059' : '#162238',
+                    color: settings.theme === 'oxford' ? '#0D1524' : '#E2C483',
+                  }}
+                >
+                  {settings.theme === 'oxford' ? 'Active' : 'Try'}
                 </span>
               </button>
             </div>

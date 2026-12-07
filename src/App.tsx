@@ -52,6 +52,16 @@ import {
   MatchaOliveMorningSvg,
   MatchaRosaryMiniSvg,
 } from './components/MatchaSageSvgs';
+import {
+  OxfordBibleLogoSvg,
+  OxfordBookmarkRibbonSvg,
+  OxfordChapterEmblemSvg,
+  OxfordCodexBookSvg,
+  OxfordMorningCompassSvg,
+  OxfordRosaryMiniSvg,
+  OxfordRuleDividerSvg,
+  OxfordShieldCrossSvg,
+} from './components/OxfordNavySvgs';
 import { PlansModal } from './components/PlansModal';
 import { PrayerModeOverlay } from './components/PrayerModeOverlay';
 import { PrayersModal } from './components/PrayersModal';
@@ -837,7 +847,8 @@ export function App() {
   const mlFontClass = settings.mlFont === 'manjari' ? 'font-ml-manjari' : 'font-ml-noto';
   const isBlush = settings.theme === 'blush';
   const isMatcha = settings.theme === 'matcha';
-  const isJournalTheme = isBlush || isMatcha;
+  const isOxford = settings.theme === 'oxford';
+  const isJournalTheme = isBlush || isMatcha || isOxford;
   const blushStickerCategory = useMemo(() => {
     if (bookId <= 5) return 'pentateuch';
     if (bookId === 23) return 'psalms';
@@ -892,7 +903,7 @@ export function App() {
             onClick={() => setShowPicker(true)}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-medium min-w-0 flex-1 sm:flex-initial max-w-[144px] sm:max-w-[260px] transition hover:opacity-85"
             style={{
-              backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)',
+              backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
             }}
           >
@@ -900,6 +911,8 @@ export function App() {
               <BlushBibleLogoSvg className="w-5 h-5 shrink-0" />
             ) : isMatcha ? (
               <MatchaBibleLogoSvg className="w-5 h-5 shrink-0" />
+            ) : isOxford ? (
+              <OxfordBibleLogoSvg className="w-5 h-5 shrink-0" />
             ) : (
               <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" style={{ color: 'var(--accent)' }} />
             )}
@@ -1039,7 +1052,7 @@ export function App() {
               <button
                 onClick={() => setShowSituations(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 <Compass className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                 {isMl ? 'സാഹചര്യങ്ങൾ' : 'Situations'}
@@ -1047,12 +1060,14 @@ export function App() {
               <button
                 onClick={() => setShowPrayers(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 {isBlush ? (
                   <BlushRosaryMiniSvg className="w-4 h-4 shrink-0" />
                 ) : isMatcha ? (
                   <MatchaRosaryMiniSvg className="w-4 h-4 shrink-0" />
+                ) : isOxford ? (
+                  <OxfordRosaryMiniSvg className="w-4 h-4 shrink-0" />
                 ) : (
                   <HeartHandshake className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                 )}
@@ -1061,12 +1076,14 @@ export function App() {
               <button
                 onClick={() => setShowPlans(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 {isBlush ? (
                   <BlushPlanNotebookSvg className="w-4 h-4 shrink-0" />
                 ) : isMatcha ? (
                   <MatchaHerbariumBookSvg className="w-4 h-4 shrink-0" />
+                ) : isOxford ? (
+                  <OxfordCodexBookSvg className="w-4 h-4 shrink-0" />
                 ) : (
                   <BookMarked className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                 )}
@@ -1075,12 +1092,14 @@ export function App() {
               <button
                 onClick={() => setPrayerMode(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
-                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 {isBlush ? (
                   <BlushCrossHeartSvg className="w-4 h-4 shrink-0" />
                 ) : isMatcha ? (
                   <MatchaBotanicalHeartSvg className="w-4 h-4 shrink-0" />
+                ) : isOxford ? (
+                  <OxfordShieldCrossSvg className="w-4 h-4 shrink-0" />
                 ) : (
                   <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                 )}
@@ -1090,7 +1109,7 @@ export function App() {
                 onClick={() => setShowReminder(true)}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition"
                 style={{
-                  backgroundColor: reminder.enabled ? 'var(--accent-soft)' : isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)',
+                  backgroundColor: reminder.enabled ? 'var(--accent-soft)' : isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-surface)',
                   borderColor: reminder.enabled ? 'var(--accent)' : 'var(--border-subtle)',
                   color: reminder.enabled ? 'var(--accent)' : 'var(--text-secondary)',
                 }}
@@ -1112,7 +1131,9 @@ export function App() {
                       ? '#FFFFFF'
                       : isMatcha
                         ? '#FCFDF9'
-                        : 'var(--bg-surface)',
+                        : isOxford
+                          ? '#131D31'
+                          : 'var(--bg-surface)',
                 borderColor:
                   showToolsMenu || autoScrollLevel > 0 || wakeLockActive
                     ? 'var(--accent)'
@@ -1137,7 +1158,7 @@ export function App() {
             <div
               className="absolute right-0 top-full mt-1.5 z-30 w-64 rounded-2xl border p-3 shadow-xl space-y-2 modal-sheet"
               style={{
-                backgroundColor: isBlush ? '#FFFBF6' : isMatcha ? '#FCFDF9' : 'var(--bg-elevated)',
+                backgroundColor: isBlush ? '#FFFBF6' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-elevated)',
                 borderColor: 'var(--border-subtle)',
                 color: 'var(--text-primary)',
               }}
@@ -1236,17 +1257,20 @@ export function App() {
                   isJournalTheme ? 'rounded-3xl pt-5' : 'rounded-2xl'
                 }`}
                 style={{
-                  backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-daily)',
+                  backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : isOxford ? '#131D31' : 'var(--bg-daily)',
                   borderColor: 'var(--border-daily)',
                   ...(isBlush
                     ? { boxShadow: '0 10px 28px -10px rgba(184, 77, 108, 0.16)' }
                     : isMatcha
                       ? { boxShadow: '0 12px 28px -12px rgba(43, 79, 55, 0.15)' }
-                      : { borderLeftWidth: '4px', borderLeftColor: 'var(--accent)' }),
+                      : isOxford
+                        ? { boxShadow: '0 16px 32px -14px rgba(3, 7, 18, 0.65)' }
+                        : { borderLeftWidth: '4px', borderLeftColor: 'var(--accent)' }),
                 }}
               >
                 {isBlush && <div className="blush-washi-tape" />}
                 {isMatcha && <div className="matcha-botanical-tab" />}
+                {isOxford && <div className="oxford-brass-tab" />}
                 <button
                   onClick={() => {
                     localStorage.setItem(
@@ -1271,10 +1295,15 @@ export function App() {
                         ? isMl
                           ? `പ്രഭാത വചനം · ${dailyVerse.theme}`
                           : `Morning Herbarium · ${dailyVerse.theme}`
-                        : `Today’s Word · ${dailyVerse.theme}`}
+                        : isOxford
+                          ? isMl
+                            ? `പ്രഭാത ധ്യാനം · ${dailyVerse.theme}`
+                            : `Morning Lectio · ${dailyVerse.theme}`
+                          : `Today’s Word · ${dailyVerse.theme}`}
                   </div>
                   {isBlush && <BlushPeaceDoveSvg className="w-10 h-7 shrink-0" />}
                   {isMatcha && <MatchaOliveMorningSvg className="w-11 h-7 shrink-0" />}
+                  {isOxford && <OxfordMorningCompassSvg className="w-9 h-9 shrink-0" />}
                 </div>
                 <button
                   onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
@@ -1283,7 +1312,7 @@ export function App() {
                   {isMl ? (
                     <>
                       <p className={`${mlFontClass} text-sm leading-relaxed`}>{dailyVerse.ml}</p>
-                      <p className="text-xs font-medium" style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : 'var(--text-muted)' }}>
+                      <p className="text-xs font-medium" style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : isOxford ? '#E2C483' : 'var(--text-muted)' }}>
                         {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
                       </p>
                     </>
@@ -1296,9 +1325,11 @@ export function App() {
                             ? 'blush-handwriting-en text-lg font-bold'
                             : isMatcha
                               ? 'matcha-heading-en text-xs font-semibold'
-                              : 'text-xs font-medium'
+                              : isOxford
+                                ? 'oxford-heading-en text-sm font-semibold tracking-wide'
+                                : 'text-xs font-medium'
                         }
-                        style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : 'var(--text-muted)' }}
+                        style={{ color: isBlush ? '#B84D6C' : isMatcha ? '#3E6B4C' : isOxford ? '#E2C483' : 'var(--text-muted)' }}
                       >
                         {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
                       </p>
@@ -1313,11 +1344,17 @@ export function App() {
                 <div
                   className="rounded-3xl border p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-xs relative overflow-hidden"
                   style={{
-                    backgroundColor: isBlush ? '#FFFFFF' : '#FCFDF9',
-                    borderColor: isBlush ? 'rgba(217, 107, 138, 0.22)' : 'rgba(62, 107, 76, 0.22)',
+                    backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : '#131D31',
+                    borderColor: isBlush
+                      ? 'rgba(217, 107, 138, 0.22)'
+                      : isMatcha
+                        ? 'rgba(62, 107, 76, 0.22)'
+                        : 'rgba(197, 160, 89, 0.26)',
                     boxShadow: isBlush
                       ? '0 10px 28px -12px rgba(184, 77, 108, 0.14)'
-                      : '0 10px 28px -12px rgba(43, 79, 55, 0.12)',
+                      : isMatcha
+                        ? '0 10px 28px -12px rgba(43, 79, 55, 0.12)'
+                        : '0 16px 32px -14px rgba(3, 7, 18, 0.65)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1326,7 +1363,9 @@ export function App() {
                       style={
                         isBlush
                           ? { backgroundColor: 'rgba(106, 154, 120, 0.14)', color: '#467353' }
-                          : { backgroundColor: 'rgba(194, 133, 50, 0.14)', color: '#8F5E1B' }
+                          : isMatcha
+                            ? { backgroundColor: 'rgba(194, 133, 50, 0.14)', color: '#8F5E1B' }
+                            : { backgroundColor: 'rgba(197, 160, 89, 0.16)', color: '#E2C483' }
                       }
                     >
                       {currentMeta.testament === 'DC'
@@ -1346,7 +1385,9 @@ export function App() {
                       style={
                         isBlush
                           ? { backgroundColor: '#FFF0F3', color: '#B84D6C' }
-                          : { backgroundColor: '#E7EFE2', color: '#2B4F37' }
+                          : isMatcha
+                            ? { backgroundColor: '#E7EFE2', color: '#2B4F37' }
+                            : { backgroundColor: '#162238', color: '#E2C483', border: '1px solid rgba(197, 160, 89, 0.25)' }
                       }
                     >
                       {isMl ? `അധ്യായം ${chapterNum}` : `Ch ${chapterNum}`}
@@ -1359,14 +1400,20 @@ export function App() {
                         isBlush ? 'border-dashed -rotate-2 hover:rotate-0' : ''
                       }`}
                       style={{
-                        backgroundColor: isBlush ? '#FFF8FA' : '#F3F6EF',
-                        borderColor: isBlush ? 'rgba(217, 107, 138, 0.35)' : 'rgba(62, 107, 76, 0.25)',
+                        backgroundColor: isBlush ? '#FFF8FA' : isMatcha ? '#F3F6EF' : '#0D1524',
+                        borderColor: isBlush
+                          ? 'rgba(217, 107, 138, 0.35)'
+                          : isMatcha
+                            ? 'rgba(62, 107, 76, 0.25)'
+                            : 'rgba(197, 160, 89, 0.3)',
                       }}
                     >
                       {isBlush ? (
                         <BlushChapterStickerSvg category={blushStickerCategory} className="w-14 h-12" />
-                      ) : (
+                      ) : isMatcha ? (
                         <MatchaChapterEmblemSvg category={blushStickerCategory} className="w-14 h-12" />
+                      ) : (
+                        <OxfordChapterEmblemSvg testament={currentMeta.testament} className="w-14 h-12" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1376,15 +1423,17 @@ export function App() {
                             ? `${mlFontClass} text-base sm:text-lg`
                             : isBlush
                               ? 'blush-heading-en text-2xl sm:text-[26px]'
-                              : 'matcha-heading-en text-lg sm:text-xl'
+                              : isMatcha
+                                ? 'matcha-heading-en text-lg sm:text-xl'
+                                : 'oxford-heading-en text-xl sm:text-2xl'
                         } font-bold leading-snug line-clamp-2`}
-                        style={{ color: isBlush ? '#3A2D2E' : '#1F2A22' }}
+                        style={{ color: isBlush ? '#3A2D2E' : isMatcha ? '#1F2A22' : '#F1EFEA' }}
                       >
                         {isMl ? characterArt.characterMl : characterArt.characterEn}
                       </div>
                       <div
                         className="text-xs mt-1 truncate"
-                        style={{ color: isBlush ? '#8E7478' : '#526356' }}
+                        style={{ color: isBlush ? '#8E7478' : isMatcha ? '#526356' : '#94A3B8' }}
                       >
                         {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
                       </div>
@@ -1441,7 +1490,9 @@ export function App() {
                         ? 'blush-heading-en text-[clamp(2rem,6vw,2.75rem)] font-bold leading-tight'
                         : isMatcha
                           ? 'matcha-heading-en text-[clamp(1.6rem,5.2vw,2.25rem)] font-semibold leading-tight'
-                          : 'font-en-serif text-[clamp(1.4rem,5vw,2.1rem)] font-semibold tracking-tight'
+                          : isOxford
+                            ? 'oxford-heading-en text-[clamp(1.75rem,5.5vw,2.45rem)] font-semibold leading-tight'
+                            : 'font-en-serif text-[clamp(1.4rem,5vw,2.1rem)] font-semibold tracking-tight'
                     }
                   >
                     {currentMeta.enName}, Chapter {chapterNum}
@@ -1514,6 +1565,11 @@ export function App() {
                 <MatchaBranchDividerSvg className="w-40 h-4" />
               </div>
             )}
+            {isOxford && (
+              <div className="flex justify-center pb-1">
+                <OxfordRuleDividerSvg className="w-44 h-5" />
+              </div>
+            )}
             {titlesByAfter.get(-1)?.map((t, i) => (
               <h2
                 key={`pre-${i}`}
@@ -1576,7 +1632,7 @@ export function App() {
                     }}
                     className={`relative rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
                       isJumpHighlighted ? 'verse-jump-highlight' : ''
-                    } ${isBlush && hl ? `blush-hl-${hl}` : isMatcha && hl ? `matcha-hl-${hl}` : ''} ${
+                    } ${isBlush && hl ? `blush-hl-${hl}` : isMatcha && hl ? `matcha-hl-${hl}` : isOxford && hl ? `oxford-hl-${hl}` : ''} ${
                       justHighlightedKey === key ? 'verse-hl-pop' : ''
                     }`}
                     style={{
@@ -1589,12 +1645,16 @@ export function App() {
                                 ? '#FFFFFF'
                                 : isMatcha
                                   ? '#FCFDF9'
-                                  : 'var(--bg-surface)'
+                                  : isOxford
+                                    ? '#131D31'
+                                    : 'var(--bg-surface)'
                               : isBlush
                                 ? 'rgba(255,255,255,0.68)'
                                 : isMatcha
                                   ? 'rgba(252,253,249,0.72)'
-                                  : 'transparent'),
+                                  : isOxford
+                                    ? 'rgba(19,29,49,0.58)'
+                                    : 'transparent'),
                       borderColor:
                         isSelected || isAudioActive || isJumpHighlighted
                           ? 'var(--accent)'
@@ -1602,7 +1662,9 @@ export function App() {
                             ? 'rgba(217, 107, 138, 0.12)'
                             : isMatcha
                               ? 'rgba(62, 107, 76, 0.12)'
-                              : 'transparent',
+                              : isOxford
+                                ? 'rgba(197, 160, 89, 0.14)'
+                                : 'transparent',
                     }}
                   >
                     {isBlush && isBookmarked && (
@@ -1610,6 +1672,9 @@ export function App() {
                     )}
                     {isMatcha && isBookmarked && (
                       <MatchaBookmarkRibbonSvg className="absolute -top-1.5 right-3 w-5 h-6 pointer-events-none blush-ribbon-anim" />
+                    )}
+                    {isOxford && isBookmarked && (
+                      <OxfordBookmarkRibbonSvg className="absolute -top-1.5 right-3 w-5 h-6 pointer-events-none blush-ribbon-anim" />
                     )}
                     <div className="flex items-start gap-2 sm:gap-3">
                       {isJournalTheme ? (
@@ -1621,10 +1686,16 @@ export function App() {
                                   backgroundColor: isBookmarked ? '#D96B8A' : '#FFF0F3',
                                   color: isBookmarked ? '#FFFFFF' : '#B84D6C',
                                 }
-                              : {
-                                  backgroundColor: isBookmarked ? '#3E6B4C' : '#E7EFE2',
-                                  color: isBookmarked ? '#FFFFFF' : '#2B4F37',
-                                }
+                              : isMatcha
+                                ? {
+                                    backgroundColor: isBookmarked ? '#3E6B4C' : '#E7EFE2',
+                                    color: isBookmarked ? '#FFFFFF' : '#2B4F37',
+                                  }
+                                : {
+                                    backgroundColor: isBookmarked ? '#C5A059' : '#162238',
+                                    color: isBookmarked ? '#0D1524' : '#E2C483',
+                                    border: '1px solid rgba(197, 160, 89, 0.28)',
+                                  }
                           }
                         >
                           {v.v}
@@ -1691,6 +1762,18 @@ export function App() {
                                 {note.text}
                               </p>
                             </div>
+                          ) : isOxford ? (
+                            <div className="oxford-codex-note px-3.5 py-2.5 mt-2">
+                              <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: '#E2C483' }}>
+                                {isMl ? 'വ്യാഖ്യാനക്കുറിപ്പ്' : 'Codex Margin Note'}
+                              </div>
+                              <p
+                                className={isMl ? 'font-ml-noto text-sm leading-relaxed' : 'font-en-serif italic text-[15px] leading-relaxed'}
+                                style={{ color: '#E2E8F0' }}
+                              >
+                                {note.text}
+                              </p>
+                            </div>
                           ) : (
                             <div
                               className="text-xs px-2.5 py-1.5 rounded-lg border mt-1.5"
@@ -1737,7 +1820,19 @@ export function App() {
                                 rose: '#D98672',
                                 sky: '#92B2C6',
                               };
-                              const dotColor = isBlush ? pastelMap[opt.id] : isMatcha ? matchaMap[opt.id] : opt.bg;
+                              const oxfordMap: Record<HighlightColor, string> = {
+                                gold: '#C5A059',
+                                sage: '#5EA386',
+                                rose: '#C06C76',
+                                sky: '#60A5FA',
+                              };
+                              const dotColor = isBlush
+                                ? pastelMap[opt.id]
+                                : isMatcha
+                                  ? matchaMap[opt.id]
+                                  : isOxford
+                                    ? oxfordMap[opt.id]
+                                    : opt.bg;
                               const isActiveDot = !selectedPhrase && hl === opt.id;
                               return (
                                 <button
@@ -2097,7 +2192,7 @@ export function App() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-3xl border p-4 sm:p-5 space-y-4 shadow-2xl modal-sheet"
             style={{
-              backgroundColor: isBlush ? '#FFFBF6' : isMatcha ? '#F3F6EF' : 'var(--bg-canvas)',
+              backgroundColor: isBlush ? '#FFFBF6' : isMatcha ? '#F3F6EF' : isOxford ? '#0D1524' : 'var(--bg-canvas)',
               color: 'var(--text-primary)',
               borderColor: 'var(--border-subtle)',
             }}
@@ -2109,10 +2204,12 @@ export function App() {
                     ? 'blush-heading-en text-2xl'
                     : isMatcha && !isMl
                       ? 'matcha-heading-en text-lg'
-                      : ''
+                      : isOxford && !isMl
+                        ? 'oxford-heading-en text-xl'
+                        : ''
                 }`}
               >
-                {isBlush ? 'My Little Reflection' : isMatcha ? 'Botanical Margin Note' : 'Note'} · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
+                {isBlush ? 'My Little Reflection' : isMatcha ? 'Botanical Margin Note' : isOxford ? 'Codex Margin Note' : 'Note'} · {isMl ? currentMeta?.mlName : currentMeta?.enName} {chapterNum}:{noteModalVerse.v}
               </h3>
               <button onClick={() => setNoteModalVerse(null)} className="p-1 rounded-full">
                 <X className="w-4 h-4" />
@@ -2126,18 +2223,20 @@ export function App() {
               className={`w-full p-3.5 rounded-2xl border outline-none resize-none ${
                 isBlush && !isMl
                   ? 'blush-handwriting-en text-xl leading-snug'
-                  : isMatcha && !isMl
+                  : (isMatcha || isOxford) && !isMl
                     ? 'font-en-serif italic text-base leading-relaxed'
                     : 'text-sm'
               }`}
               style={{
-                backgroundColor: isBlush ? '#FFF6D6' : isMatcha ? '#F6F4E8' : 'var(--bg-surface)',
+                backgroundColor: isBlush ? '#FFF6D6' : isMatcha ? '#F6F4E8' : isOxford ? '#162238' : 'var(--bg-surface)',
                 borderColor: isBlush
                   ? 'rgba(234, 179, 8, 0.36)'
                   : isMatcha
                     ? 'rgba(62, 107, 76, 0.25)'
-                    : 'var(--border-subtle)',
-                color: isBlush ? '#4D3B16' : isMatcha ? '#2B3A2E' : 'var(--text-primary)',
+                    : isOxford
+                      ? 'rgba(197, 160, 89, 0.28)'
+                      : 'var(--border-subtle)',
+                color: isBlush ? '#4D3B16' : isMatcha ? '#2B3A2E' : isOxford ? '#F1EFEA' : 'var(--text-primary)',
               }}
               autoFocus
             />
