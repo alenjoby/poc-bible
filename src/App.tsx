@@ -102,7 +102,7 @@ function renderVerseWithPhrases(text: string, phrases: PhraseHighlight[]) {
     s.color ? (
       <mark
         key={i}
-        className="rounded px-0.5"
+        className="rounded px-0.5 phrase-hl-mark"
         style={{ backgroundColor: `var(--hl-${s.color})`, color: 'inherit' }}
       >
         {s.text}
@@ -183,6 +183,16 @@ export function App() {
 
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
   const [selectedPhrase, setSelectedPhrase] = useState('');
+  const [justHighlightedKey, setJustHighlightedKey] = useState<string | null>(null);
+  const hlAnimTimerRef = useRef<number | null>(null);
+  const triggerHighlightAnim = useCallback((k: string) => {
+    setJustHighlightedKey(null);
+    if (hlAnimTimerRef.current) window.clearTimeout(hlAnimTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setJustHighlightedKey(k);
+      hlAnimTimerRef.current = window.setTimeout(() => setJustHighlightedKey(null), 460);
+    });
+  }, []);
   const [highlightedJumpVerse, setHighlightedJumpVerse] = useState<number | null>(null);
   const [returnOrigin, setReturnOrigin] = useState<{
     bookId: number;
@@ -1167,29 +1177,61 @@ export function App() {
             {settings.showArt && currentMeta && (
               isBlush ? (
                 <div
-                  className="rounded-3xl border p-4 sm:p-5 flex items-center gap-3.5 shadow-xs"
+                  className="rounded-3xl border p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-xs relative overflow-hidden"
                   style={{
-                    background: 'linear-gradient(135deg, #FFE6EC 0%, #FFF7DC 55%, #E8F5EC 100%)',
-                    borderColor: 'rgba(217, 107, 138, 0.25)',
+                    backgroundColor: '#FFFFFF',
+                    borderColor: 'rgba(217, 107, 138, 0.22)',
+                    boxShadow: '0 10px 28px -12px rgba(184, 77, 108, 0.14)',
                   }}
                 >
-                  <BlushChapterStickerSvg category={blushStickerCategory} className="w-16 h-14 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#6A9A78' }}>
-                      {currentMeta.testament === 'DC'
-                        ? 'Deuterocanonical'
-                        : currentMeta.testament === 'OT'
-                          ? 'Old Testament'
-                          : 'New Testament'}
-                    </div>
-                    <div
-                      className={`${isMl ? mlFontClass : 'blush-heading-en text-2xl'} font-bold leading-snug mt-0.5`}
-                      style={{ color: '#B84D6C' }}
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                      style={{ backgroundColor: 'rgba(106, 154, 120, 0.14)', color: '#467353' }}
                     >
-                      {isMl ? characterArt.characterMl : characterArt.characterEn}
+                      {currentMeta.testament === 'DC'
+                        ? isMl
+                          ? 'ഉത്തരകാനോനികം'
+                          : 'Deuterocanonical'
+                        : currentMeta.testament === 'OT'
+                          ? isMl
+                            ? 'പഴയ നിയമം'
+                            : 'Old Testament'
+                          : isMl
+                            ? 'പുതിയ നിയമം'
+                            : 'New Testament'}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                      style={{ backgroundColor: '#FFF0F3', color: '#B84D6C' }}
+                    >
+                      {isMl ? `അധ്യായം ${chapterNum}` : `Ch ${chapterNum}`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className="p-1.5 rounded-2xl border border-dashed shrink-0 -rotate-2 transition-transform duration-200 hover:rotate-0"
+                      style={{
+                        backgroundColor: '#FFF8FA',
+                        borderColor: 'rgba(217, 107, 138, 0.35)',
+                      }}
+                    >
+                      <BlushChapterStickerSvg category={blushStickerCategory} className="w-14 h-12" />
                     </div>
-                    <div className="text-xs mt-0.5" style={{ color: '#6E585B' }}>
-                      {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`${isMl ? `${mlFontClass} text-base sm:text-lg` : 'blush-heading-en text-2xl sm:text-[26px]'} font-bold leading-snug line-clamp-2`}
+                        style={{ color: '#3A2D2E' }}
+                      >
+                        {isMl ? characterArt.characterMl : characterArt.characterEn}
+                      </div>
+                      <div
+                        className="text-xs mt-1 truncate"
+                        style={{ color: '#8E7478' }}
+                      >
+                        {isMl ? characterArt.subtitleMl : characterArt.subtitleEn}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1371,7 +1413,9 @@ export function App() {
                     }}
                     className={`relative rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 transition cursor-pointer border ${
                       isJumpHighlighted ? 'verse-jump-highlight' : ''
-                    } ${isBlush && hl ? `blush-hl-${hl}` : ''}`}
+                    } ${isBlush && hl ? `blush-hl-${hl}` : ''} ${
+                      justHighlightedKey === key ? 'verse-hl-pop' : ''
+                    }`}
                     style={{
                       backgroundColor:
                         isAudioActive || isJumpHighlighted
@@ -1386,7 +1430,7 @@ export function App() {
                     }}
                   >
                     {isBlush && isBookmarked && (
-                      <BlushBookmarkRibbonSvg className="absolute -top-1.5 right-3 w-5 h-6 pointer-events-none" />
+                      <BlushBookmarkRibbonSvg className="absolute -top-1.5 right-3 w-5 h-6 pointer-events-none blush-ribbon-anim" />
                     )}
                     <div className="flex items-start gap-2 sm:gap-3">
                       {isBlush ? (
@@ -1469,7 +1513,7 @@ export function App() {
                     {/* Inline Verse Action Bar */}
                     {isSelected && (
                       <div
-                        className="mt-2.5 pt-2.5 border-t space-y-2.5"
+                        className="mt-2.5 pt-2.5 border-t space-y-2.5 verse-action-reveal"
                         style={{ borderColor: 'var(--border-subtle)' }}
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -1482,38 +1526,54 @@ export function App() {
 
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
-                            {HIGHLIGHT_OPTIONS.map((opt) => (
-                              <button
-                                key={opt.id}
-                                onClick={() => {
-                                  navigator.vibrate?.(10);
-                                  if (selectedPhrase) {
-                                    addPhraseHighlight(
-                                      bookId,
-                                      chapterNum,
-                                      v.v,
-                                      selectedPhrase,
-                                      opt.id,
-                                      settings.mode
-                                    );
-                                    setSelectedPhrase('');
-                                    window.getSelection()?.removeAllRanges();
-                                  } else {
-                                    setHighlight(key, hl === opt.id ? null : opt.id);
+                            {HIGHLIGHT_OPTIONS.map((opt) => {
+                              const pastelMap: Record<HighlightColor, string> = {
+                                gold: '#FDE68A',
+                                sage: '#A7E8BD',
+                                rose: '#FFB6CB',
+                                sky: '#D8CCFF',
+                              };
+                              const dotColor = isBlush ? pastelMap[opt.id] : opt.bg;
+                              const isActiveDot = !selectedPhrase && hl === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  onClick={() => {
+                                    navigator.vibrate?.(10);
+                                    if (selectedPhrase) {
+                                      addPhraseHighlight(
+                                        bookId,
+                                        chapterNum,
+                                        v.v,
+                                        selectedPhrase,
+                                        opt.id,
+                                        settings.mode
+                                      );
+                                      triggerHighlightAnim(key);
+                                      setSelectedPhrase('');
+                                      window.getSelection()?.removeAllRanges();
+                                    } else {
+                                      const nextColor = hl === opt.id ? null : opt.id;
+                                      setHighlight(key, nextColor);
+                                      if (nextColor) triggerHighlightAnim(key);
+                                    }
+                                  }}
+                                  className={`w-6 h-6 rounded-full border-2 transition hover:scale-110 ${
+                                    isActiveDot ? 'swatch-dot-active' : ''
+                                  }`}
+                                  style={{
+                                    backgroundColor: dotColor,
+                                    borderColor: isActiveDot ? 'var(--text-primary)' : isBlush ? '#FFFFFF' : 'transparent',
+                                    boxShadow: isBlush ? '0 2px 6px rgba(184, 77, 108, 0.16)' : undefined,
+                                  }}
+                                  title={
+                                    selectedPhrase
+                                      ? `Highlight selected phrase in ${opt.label}`
+                                      : `Highlight verse ${opt.label}`
                                   }
-                                }}
-                                className="w-6 h-6 rounded-full border-2 transition hover:scale-110"
-                                style={{
-                                  backgroundColor: opt.bg,
-                                  borderColor: !selectedPhrase && hl === opt.id ? 'var(--text-primary)' : 'transparent',
-                                }}
-                                title={
-                                  selectedPhrase
-                                    ? `Highlight selected phrase in ${opt.label}`
-                                    : `Highlight verse ${opt.label}`
-                                }
-                              />
-                            ))}
+                                />
+                              );
+                            })}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1 text-xs font-medium">
@@ -1833,7 +1893,7 @@ export function App() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-3xl border p-4 sm:p-5 space-y-4 shadow-2xl modal-sheet"
             style={{
-              backgroundColor: 'var(--bg-canvas)',
+              backgroundColor: isBlush ? '#FFFBF6' : 'var(--bg-canvas)',
               color: 'var(--text-primary)',
               borderColor: 'var(--border-subtle)',
             }}
