@@ -74,12 +74,16 @@ import { useBibleStore } from './hooks/useBibleStore';
 import type { BookData, HighlightColor, PhraseHighlight, ReadingMode, ThemeId, Verse } from './types';
 import {
   buildSmartNotificationPayload,
+  getDailyVerseForMode,
+  type DailyVerseResolved,
   deliverNotification,
   getLocalDateKey,
   parseTimeMinutes,
   registerPeriodicReminderSync,
   syncNotificationEngineToSW,
 } from './utils/notificationEngine';
+
+import { getParallelVerse } from './utils/parallelVerses';
 
 const HIGHLIGHT_OPTIONS: { id: HighlightColor; bg: string; label: string }[] = [
   { id: 'gold', bg: '#EAB308', label: 'Gold' },
@@ -380,16 +384,8 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [dailyVerse, setDailyVerse] = useState<{
-    bookId: number;
-    chapter: number;
-    verse: number;
-    theme: string;
-    ml: string;
-    en: string;
-    bookEn: string;
-    bookMl: string;
-  } | null>(null);
+  const [dailyVerse, setDailyVerse] = useState<DailyVerseResolved | null>(null);
+  const activeDailyVerse = getDailyVerseForMode(dailyVerse, settings.mode);
   const [showDailyBanner, setShowDailyBanner] = useState(() => {
     const today = new Date().toISOString().slice(0, 10);
     return localStorage.getItem('poc_bible_daily_dismissed_date') !== today;
@@ -414,6 +410,10 @@ export function App() {
     () => activeChaptersList.find((c) => c.chapter === chapterNum) ?? activeChaptersList[0] ?? null,
     [activeChaptersList, chapterNum]
   );
+
+  const cardParallel = cardVerse && bookData?.id === bookId
+    ? getParallelVerse(bookData, settings.mode, chapterNum, cardVerse.v)
+    : undefined;
 
   const characterArt = useMemo(
     () => getCharacterArt(bookId, chapterNum, selectedVerse?.v ?? audioActiveVerse ?? undefined),
@@ -455,14 +455,14 @@ export function App() {
     getBook(ref.bookId)
       .then((b) => {
         const mlCh = b.mlChapters.find((c) => c.chapter === ref.chapter);
-        const enCh = b.enChapters.find((c) => c.chapter === ref.chapter);
         const mlV = mlCh?.verses.find((x) => x.v === ref.verse);
-        const enV = enCh?.verses.find((x) => x.v === ref.verse);
+        const enV = getParallelVerse(b, 'ml', ref.chapter, ref.verse);
         if (mlV || enV) {
           setDailyVerse({
             ...ref,
             ml: mlV?.text ?? '',
             en: enV?.text ?? '',
+            enRef: enV && { chapter: enV.chapter, verse: enV.verse },
             bookEn: meta.enName,
             bookMl: meta.mlName,
           });
@@ -805,14 +805,14 @@ export function App() {
     if (initialParams.action === 'prayers') {
       shortcutHandledRef.current = true;
       setShowPrayers(true);
-    } else if (initialParams.action === 'daily' && dailyVerse) {
+    } else if (initialParams.action === 'daily' && activeDailyVerse) {
       shortcutHandledRef.current = true;
-      navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse);
+      navigateTo(activeDailyVerse.bookId, activeDailyVerse.chapter, activeDailyVerse.verse);
     } else if (initialParams.action === 'resume' && audioResume) {
       shortcutHandledRef.current = true;
       handleResumeAudio();
     }
-  }, [initialParams.action, initialParams.listen, dailyVerse, audioResume, navigateTo, handleResumeAudio]);
+  }, [initialParams.action, initialParams.listen, activeDailyVerse, audioResume, navigateTo, handleResumeAudio]);
 
   // Instant navigation when user taps a Notification while the app is open
   useEffect(() => {
@@ -1276,13 +1276,13 @@ export function App() {
         </div>
 
         {/* Compact Editorial Strip: Today's Word + Chapter Emblem (keeps Verse 1 cleanly above the fold) */}
-        {((showDailyBanner && dailyVerse) || (settings.showArt && currentMeta)) && (
+        {((showDailyBanner && activeDailyVerse) || (settings.showArt && currentMeta)) && (
           <div
             className={`mb-3.5 grid grid-cols-1 gap-2.5 ${
-              showDailyBanner && dailyVerse && settings.showArt && currentMeta ? 'md:grid-cols-2' : ''
+              showDailyBanner && activeDailyVerse && settings.showArt && currentMeta ? 'md:grid-cols-2' : ''
             }`}
           >
-            {showDailyBanner && dailyVerse && (
+            {showDailyBanner && activeDailyVerse && (
               <div
                 className="px-3.5 py-2.5 rounded-2xl border relative shadow-xs flex flex-col justify-center"
                 style={{
@@ -1316,31 +1316,31 @@ export function App() {
                   <span className="text-[10px] font-semibold uppercase tracking-wider truncate" style={{ color: 'var(--accent)' }}>
                     {isBlush
                       ? isMl
-                        ? `ഇന്നത്തെ സ്നേഹവചനം · ${dailyVerse.theme}`
-                        : `Today's Little Word · ${dailyVerse.theme}`
+                        ? `ഇന്നത്തെ സ്നേഹവചനം · ${activeDailyVerse.theme}`
+                        : `Today's Little Word · ${activeDailyVerse.theme}`
                       : isMatcha
                         ? isMl
-                          ? `പ്രഭാത വചനം · ${dailyVerse.theme}`
-                          : `Morning Word · ${dailyVerse.theme}`
-                        : `Today’s Word · ${dailyVerse.theme}`}
+                          ? `പ്രഭാത വചനം · ${activeDailyVerse.theme}`
+                          : `Morning Word · ${activeDailyVerse.theme}`
+                        : `Today’s Word · ${activeDailyVerse.theme}`}
                   </span>
                 </div>
                 <button
-                  onClick={() => navigateTo(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse)}
+                  onClick={() => navigateTo(activeDailyVerse.bookId, activeDailyVerse.chapter, activeDailyVerse.verse)}
                   className="text-left w-full pr-4"
                 >
                   {isMl ? (
                     <p className={`${mlFontClass} text-xs leading-relaxed line-clamp-2`}>
-                      {dailyVerse.ml}{' '}
+                      {activeDailyVerse.text}{' '}
                       <span className="font-semibold" style={{ color: 'var(--accent)' }}>
-                        · {dailyVerse.bookMl} {dailyVerse.chapter}:{dailyVerse.verse}
+                        · {activeDailyVerse.bookLabel} {activeDailyVerse.chapter}:{activeDailyVerse.verse}
                       </span>
                     </p>
                   ) : (
                     <p className="font-en-serif text-xs italic leading-relaxed line-clamp-2">
-                      "{dailyVerse.en}"{' '}
+                      "{activeDailyVerse.text}"{' '}
                       <span className="not-italic font-semibold" style={{ color: 'var(--accent)' }}>
-                        · {dailyVerse.bookEn} {dailyVerse.chapter}:{dailyVerse.verse}
+                        · {activeDailyVerse.bookLabel} {activeDailyVerse.chapter}:{activeDailyVerse.verse}
                       </span>
                     </p>
                   )}
@@ -1572,10 +1572,8 @@ export function App() {
               const versePhrases = phraseHighlights.filter(
                 (p) => p.key === key && p.lang === settings.mode
               );
-              const otherText = isCompared
-                ? (isMl ? bookData?.enChapters : bookData?.mlChapters)
-                    ?.find((c) => c.chapter === chapterNum)
-                    ?.verses.find((x) => x.v === v.v)?.text
+              const otherVerse = isCompared && bookData?.id === bookId
+                ? getParallelVerse(bookData, settings.mode, chapterNum, v.v)
                 : undefined;
 
               const isMarkerActive = markerVerseNum === v.v;
@@ -1830,7 +1828,7 @@ export function App() {
                           </p>
                         )}
 
-                        {isCompared && otherText && (
+                        {isCompared && (
                           <div
                             className={`${isMl ? 'font-en-serif' : mlFontClass} text-sm p-2.5 rounded-xl border mt-1.5`}
                             style={{
@@ -1841,8 +1839,9 @@ export function App() {
                           >
                             <span className="text-[10px] font-semibold uppercase tracking-wider block mb-0.5" style={{ color: 'var(--accent)' }}>
                               {isMl ? 'English (CPDV)' : 'മലയാളം (POC)'}
+                              {otherVerse && ` · ${otherVerse.chapter}:${otherVerse.verse}`}
                             </span>
-                            {otherText}
+                            {otherVerse?.text ?? (isMl ? 'പരിശോധിച്ച സമാന്തര വചനം ലഭ്യമല്ല.' : 'No verified parallel verse available.')}
                           </div>
                         )}
 
@@ -2626,16 +2625,8 @@ export function App() {
           defaultMode={settings.mode}
           characterImage={characterArt.image}
           verseNum={cardVerse.v}
-          mlText={
-            bookData?.mlChapters
-              .find((c) => c.chapter === chapterNum)
-              ?.verses.find((x) => x.v === cardVerse.v)?.text ?? cardVerse.text
-          }
-          enText={
-            bookData?.enChapters
-              .find((c) => c.chapter === chapterNum)
-              ?.verses.find((x) => x.v === cardVerse.v)?.text ?? cardVerse.text
-          }
+          verseText={cardVerse.text}
+          parallelVerse={cardParallel}
           onClose={() => setCardVerse(null)}
         />
       )}

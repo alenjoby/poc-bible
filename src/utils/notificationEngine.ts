@@ -1,3 +1,4 @@
+import type { VerseReference } from './parallelVerses';
 import { READING_PLANS } from '../data/readingPlans';
 import type {
   BookJourney,
@@ -15,8 +16,24 @@ export interface DailyVerseResolved {
   theme: string;
   ml: string;
   en: string;
+  enRef?: VerseReference;
   bookEn: string;
   bookMl: string;
+}
+
+export function getDailyVerseForMode(daily: DailyVerseResolved | null, mode: ReadingMode) {
+  if (!daily) return null;
+  const text = daily[mode];
+  if (!text) return null;
+  const ref = mode === 'en' ? daily.enRef ?? daily : daily;
+  return {
+    bookId: daily.bookId,
+    chapter: ref.chapter,
+    verse: ref.verse,
+    theme: daily.theme,
+    bookLabel: mode === 'ml' ? daily.bookMl : daily.bookEn,
+    text,
+  };
 }
 
 export const NOTIFY_ENGINE_CACHE = 'poc-bible-notify-engine-v1';
@@ -234,21 +251,22 @@ export function buildSmartNotificationPayload(params: {
       };
     }
 
-    if (dailyVerse && reminder.dailyVerseEnabled !== false) {
-      const bookLabel = isMl ? dailyVerse.bookMl : dailyVerse.bookEn;
+    const activeDaily = getDailyVerseForMode(dailyVerse, mode);
+    if (activeDaily && reminder.dailyVerseEnabled !== false) {
+      const bookLabel = activeDaily.bookLabel;
       return {
         kind: 'evening',
         title: isMl
-          ? `രാത്രി വചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+          ? `രാത്രി വചനം · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
           : isBlush
-            ? `Evening Little Reflection · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+            ? `Evening Little Reflection · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
             : isMatcha
-              ? `Evening Stillness · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
-              : `Evening Reflection · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
-        body: isMl ? dailyVerse.ml : dailyVerse.en,
-        url: `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${mode}`,
+              ? `Evening Stillness · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
+              : `Evening Reflection · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`,
+        body: activeDaily.text,
+        url: `/?book=${activeDaily.bookId}&ch=${activeDaily.chapter}&v=${activeDaily.verse}&lang=${mode}`,
         tag: 'poc-bible-evening-nudge',
-        targetLabel: `${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+        targetLabel: `${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`,
         icon,
         theme,
       };
@@ -306,23 +324,24 @@ export function buildSmartNotificationPayload(params: {
   }
 
   // Daily Word default
-  if (dailyVerse && (intent === 'daily' || reminder.dailyVerseEnabled !== false)) {
-    const bookLabel = isMl ? dailyVerse.bookMl : dailyVerse.bookEn;
+  const activeDaily = getDailyVerseForMode(dailyVerse, mode);
+  if (activeDaily && (intent === 'daily' || reminder.dailyVerseEnabled !== false)) {
+    const bookLabel = activeDaily.bookLabel;
     return {
       kind: 'daily',
       title: isMl
         ? isBlush
-          ? `ഇന്നത്തെ സ്നേഹവചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
-          : `ഇന്നത്തെ വചനം · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+          ? `ഇന്നത്തെ സ്നേഹവചനം · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
+          : `ഇന്നത്തെ വചനം · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
         : isBlush
-          ? `Your Little Word · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
+          ? `Your Little Word · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
           : isMatcha
-            ? `Morning Stillness · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`
-            : `Today's Word · ${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
-      body: isMl ? dailyVerse.ml : dailyVerse.en,
-      url: `/?book=${dailyVerse.bookId}&ch=${dailyVerse.chapter}&v=${dailyVerse.verse}&lang=${mode}`,
+            ? `Morning Stillness · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`
+            : `Today's Word · ${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`,
+      body: activeDaily.text,
+      url: `/?book=${activeDaily.bookId}&ch=${activeDaily.chapter}&v=${activeDaily.verse}&lang=${mode}`,
       tag: 'poc-bible-daily-word',
-      targetLabel: `${bookLabel} ${dailyVerse.chapter}:${dailyVerse.verse}`,
+      targetLabel: `${bookLabel} ${activeDaily.chapter}:${activeDaily.verse}`,
       icon,
       theme,
     };

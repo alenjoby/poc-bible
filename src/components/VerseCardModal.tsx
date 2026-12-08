@@ -2,6 +2,7 @@ import { Check, Download, Link2, MessageCircle, Share2, Upload, X } from 'lucide
 import { useEffect, useRef, useState } from 'react';
 import { GALLERY_ARTWORKS } from '../data/chapterArt';
 import type { ReadingMode } from '../types';
+import type { ParallelVerse } from '../utils/parallelVerses';
 
 interface VerseCardModalProps {
   bookId: number;
@@ -11,8 +12,8 @@ interface VerseCardModalProps {
   defaultMode: ReadingMode;
   characterImage: string;
   verseNum: number;
-  mlText: string;
-  enText: string;
+  verseText: string;
+  parallelVerse?: ParallelVerse;
   onClose: () => void;
 }
 
@@ -51,12 +52,12 @@ export function VerseCardModal({
   bookId,
   bookEn,
   bookMl,
-  chapter,
+  chapter: sourceChapter,
   defaultMode,
   characterImage,
-  verseNum,
-  mlText,
-  enText,
+  verseNum: sourceVerse,
+  verseText,
+  parallelVerse,
   onClose,
 }: VerseCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -66,10 +67,16 @@ export function VerseCardModal({
   const [selectedArtUrl, setSelectedArtUrl] = useState<string>(characterImage);
   const [solidTheme, setSolidTheme] = useState<(typeof SOLID_THEMES)[number]>(SOLID_THEMES[0]);
   const [ratio, setRatio] = useState<(typeof RATIOS)[number]>(RATIOS[0]);
-  const [langMode, setLangMode] = useState<ReadingMode>(defaultMode);
+  const [requestedMode, setLangMode] = useState<ReadingMode>(defaultMode);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
 
+  const other = requestedMode !== defaultMode ? parallelVerse : undefined;
+  const langMode = other ? requestedMode : defaultMode;
+  const chapter = other?.chapter ?? sourceChapter;
+  const verseNum = other?.verse ?? sourceVerse;
+  const text = other?.text ?? verseText;
+  const bookLabel = langMode === 'ml' ? bookMl : bookEn;
   const deepLink = `${window.location.origin}/?book=${bookId}&ch=${chapter}&v=${verseNum}&lang=${langMode}`;
 
   useEffect(() => {
@@ -128,8 +135,8 @@ export function VerseCardModal({
 
       const lines =
         langMode === 'ml'
-          ? wrapText(ctx, mlText || enText, maxW)
-          : wrapText(ctx, `"${enText || mlText}"`, maxW);
+          ? wrapText(ctx, text, maxW)
+          : wrapText(ctx, `"${text}"`, maxW);
 
       const lineGap = Math.round(fontSize * 1.55);
       const blockHeight = lines.length * lineGap;
@@ -156,7 +163,7 @@ export function VerseCardModal({
     } else {
       drawContent();
     }
-  }, [bgType, selectedArtUrl, solidTheme, ratio, langMode, bookEn, bookMl, chapter, verseNum, mlText, enText]);
+  }, [bgType, selectedArtUrl, solidTheme, ratio, langMode, bookEn, bookMl, chapter, verseNum, text]);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -194,7 +201,7 @@ export function VerseCardModal({
       try {
         await navigator.share({
           files: [file],
-          title: `${bookEn} ${chapter}:${verseNum}`,
+          title: `${bookLabel} ${chapter}:${verseNum}`,
         });
         return;
       } catch (err) {
@@ -282,7 +289,9 @@ export function VerseCardModal({
               <button
                 key={m}
                 onClick={() => setLangMode(m)}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold transition"
+                disabled={m !== defaultMode && !parallelVerse}
+                title={m !== defaultMode && !parallelVerse ? 'No verified parallel verse available' : undefined}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold transition disabled:opacity-40"
                 style={{
                   backgroundColor: langMode === m ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   color: langMode === m ? 'var(--accent)' : 'var(--text-secondary)',
