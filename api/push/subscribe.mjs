@@ -1,8 +1,5 @@
-import { createRequire } from 'node:module';
 import { get, put } from '@vercel/blob';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push');
+import { sendNotification, setVapidDetails } from 'web-push';
 
 const BLOB_PATH = 'push/subscriptions.json';
 
@@ -59,7 +56,7 @@ export default async function handler(req, res) {
       if (!pub || !priv) {
         return res.status(500).json({ error: 'VAPID keys missing on server' });
       }
-      webpush.setVapidDetails(subject, pub, priv);
+      setVapidDetails(subject, pub, priv);
       const icon = getThemeIcon(theme);
       const pushBody = JSON.stringify({
         title: payload?.title || (theme === 'blush' ? 'Your Little Word · Psalms 23:1' : "Today's Word · Psalms 23:1"),
@@ -68,7 +65,7 @@ export default async function handler(req, res) {
         tag: payload?.tag || 'poc-bible-push-test',
         icon,
       });
-      await webpush.sendNotification(subscription, pushBody);
+      await sendNotification(subscription, pushBody);
       return res.status(200).json({ ok: true, sent: true });
     }
 

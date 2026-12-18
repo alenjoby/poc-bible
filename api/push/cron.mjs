@@ -1,8 +1,5 @@
-import { createRequire } from 'node:module';
 import { get, put } from '@vercel/blob';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push');
+import { sendNotification, setVapidDetails } from 'web-push';
 
 const BLOB_PATH = 'push/subscriptions.json';
 
@@ -28,7 +25,7 @@ export default async function handler(_req, res) {
     return res.status(200).json({ skipped: true, reason: 'Push env/blob not configured' });
   }
 
-  webpush.setVapidDetails(subject, pub, priv);
+  setVapidDetails(subject, pub, priv);
 
   let subs = [];
   try {
@@ -72,7 +69,7 @@ export default async function handler(_req, res) {
     });
 
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
+      await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
       sent++;
       alive.push(sub);
     } catch (err) {
