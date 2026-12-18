@@ -2,7 +2,6 @@ import {
   Bell,
   BellRing,
   BookOpen,
-  Check,
   Clock,
   Moon,
   Sparkles,
@@ -65,7 +64,7 @@ export function ReminderModal({
   onChange,
   onStartBookJourney,
   onClearBookJourney,
-  onSendJourneyNow,
+  onSendJourneyNow: _onSendJourneyNow,
   onSendDailyNow,
   onClose,
 }: ReminderModalProps) {
@@ -146,22 +145,6 @@ export function ReminderModal({
     }
   };
 
-  const handleTestJourney = async () => {
-    if (supported && Notification.permission === 'default') {
-      const granted = await enableNotifications();
-      if (!granted) return;
-    }
-    const serverOk = await sendServerTestPush({ theme, mode, payload: morningPreview });
-    const ok = serverOk || (await onSendJourneyNow());
-    setStatusMsg(
-      ok
-        ? serverOk
-          ? 'Real Web Push sent! Check your notification bar.'
-          : 'Journey alert sent! Tap it anytime to open your next reading chapter.'
-        : 'Please allow notifications first (on iPhone/iPad, open from your Home Screen icon).'
-    );
-  };
-
   const handleTestDaily = async () => {
     if (supported && Notification.permission === 'default') {
       const granted = await enableNotifications();
@@ -177,6 +160,8 @@ export function ReminderModal({
         : 'Please allow notifications first (on iPhone/iPad, open from your Home Screen icon).'
     );
   };
+
+  const [showAlertOptions, setShowAlertOptions] = useState(false);
 
   const currentMeta = books.find((b) => b.id === currentBookId);
 
@@ -216,12 +201,12 @@ export function ReminderModal({
                       : ''
                 }`}
               >
-                {isMl ? 'സ്മാർട്ട് അലേർട്ട് എഞ്ചിൻ' : 'Smart Notification Engine'}
+                {isMl ? 'പ്രതിദിന അലേർട്ടുകൾ' : 'Daily Alerts'}
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 {isMl
-                  ? 'വായനാ പദ്ധതി, പുസ്തക യാത്ര, പ്രതിദിന വചനം'
-                  : 'Daily Plan · Finish-a-Book Reminders · Daily Word'}
+                  ? 'പ്രഭാത വചനവും വായനാ ഓർമ്മപ്പെടുത്തലുകളും'
+                  : 'Morning Word & Reading Reminders'}
               </p>
             </div>
           </div>
@@ -241,16 +226,16 @@ export function ReminderModal({
             </div>
           )}
 
-          {/* 1. Master Enable & Morning Schedule */}
+          {/* 1. Master Enable & Schedule */}
           <div
-            className="p-4 rounded-2xl border space-y-3"
+            className="p-3.5 rounded-2xl border space-y-3"
             style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-sm">
-                    {isMl ? 'പ്രതിദിന അലേർട്ടുകൾ' : 'Daily Word & Journey Alerts'}
+                    {isMl ? 'പ്രതിദിന അലേർട്ടുകൾ' : 'Daily Word & Journey'}
                   </span>
                   {permission === 'granted' && (
                     <span
@@ -260,49 +245,55 @@ export function ReminderModal({
                         color: 'var(--accent)',
                       }}
                     >
-                      {pushConnected ? 'Web Push Active' : 'Local Ready'}
+                      {pushConnected ? 'Push Active' : 'Ready'}
                     </span>
                   )}
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                   {isMl
-                    ? 'സജീവമായ വായനാ പദ്ധതിയും പുസ്തകങ്ങളും പൂർത്തിയാക്കാൻ ഓർമ്മപ്പെടുത്തുന്നു.'
-                    : 'Reminds you daily to finish your active Plan, Book Journey, and Daily Word.'}
+                    ? 'പ്രതിദിന വചനവും വായനാ പദ്ധതിയും ഓർമ്മിപ്പിക്കുന്നു.'
+                    : 'Daily verse and reading reminders.'}
                 </p>
               </div>
-              <input
-                type="checkbox"
-                checked={reminder.enabled && permission === 'granted'}
-                onChange={(e) => {
-                  if (e.target.checked) void enableNotifications();
-                  else onChange({ ...reminder, enabled: false });
+              <button
+                type="button"
+                onClick={() => {
+                  if (permission !== 'granted' || !reminder.enabled) {
+                    void enableNotifications();
+                  } else {
+                    onChange({ ...reminder, enabled: false });
+                  }
                 }}
-                className="w-4 h-4 accent-[var(--accent)]"
-              />
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition"
+                style={{
+                  backgroundColor:
+                    reminder.enabled && permission === 'granted' ? 'var(--accent)' : 'var(--bg-surface)',
+                  color:
+                    reminder.enabled && permission === 'granted' ? '#FFFFFF' : 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {permission !== 'granted'
+                  ? isMl
+                    ? 'അനുവദിക്കുക'
+                    : 'Enable'
+                  : reminder.enabled
+                    ? 'ON'
+                    : 'OFF'}
+              </button>
             </div>
 
-            {permission !== 'granted' && (
-              <button
-                onClick={() => void enableNotifications()}
-                className="w-full py-2.5 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                style={{ backgroundColor: 'var(--accent)' }}
-              >
-                <BellRing className="w-3.5 h-3.5" />
-                {isMl ? 'നോട്ടിഫിക്കേഷനുകൾ അനുവദിക്കുക' : 'Allow Notifications'}
-              </button>
-            )}
-
-            <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-              <label className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  {isMl ? 'പ്രഭാത സമയം' : 'Morning Time'}
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <label className="space-y-1">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  <Clock className="w-3 h-3 shrink-0" />
+                  {isMl ? 'പ്രഭാതം' : 'Morning'}
                 </span>
                 <input
                   type="time"
                   value={reminder.time}
                   onChange={(e) => onChange({ ...reminder, time: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-lg border text-xs font-medium outline-none shrink-0"
+                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs font-medium outline-none"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
@@ -311,43 +302,54 @@ export function ReminderModal({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  <Moon className="w-3.5 h-3.5 shrink-0" />
-                  {isMl ? 'രാത്രി ഓർമ്മപ്പെടുത്തൽ' : 'Evening Finish'}
+              <label className="space-y-1">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  <Moon className="w-3 h-3 shrink-0" />
+                  {isMl ? 'രാത്രി' : 'Evening'}
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={reminder.eveningNudgeEnabled !== false}
-                    onChange={(e) =>
-                      onChange({ ...reminder, eveningNudgeEnabled: e.target.checked })
-                    }
-                    className="w-3.5 h-3.5 accent-[var(--accent)]"
-                  />
-                  <input
-                    type="time"
-                    value={reminder.eveningTime || '20:30'}
-                    disabled={reminder.eveningNudgeEnabled === false}
-                    onChange={(e) => onChange({ ...reminder, eveningTime: e.target.value })}
-                    className="px-2 py-1.5 rounded-lg border text-xs font-medium outline-none disabled:opacity-45"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                  />
-                </div>
+                <input
+                  type="time"
+                  value={reminder.eveningTime || '20:30'}
+                  disabled={reminder.eveningNudgeEnabled === false}
+                  onChange={(e) => onChange({ ...reminder, eveningTime: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs font-medium outline-none disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                />
               </label>
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-1 text-xs">
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reminder.planRemindersEnabled !== false}
-                  onChange={(e) =>
-                    onChange({ ...reminder, planRemindersEnabled: e.target.checked })
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAlertOptions((v) => !v)}
+                className="text-[11px] font-medium hover:opacity-80"
+                style={{ color: 'var(--accent)' }}
+              >
+                {showAlertOptions ? 'Hide alert types' : 'Customize alert types'}
+              </button>
+              {showAlertOptions && (
+                <div className="flex flex-wrap gap-3 pt-2 text-xs">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reminder.eveningNudgeEnabled !== false}
+                      onChange={(e) =>
+                        onChange({ ...reminder, eveningNudgeEnabled: e.target.checked })
+                      }
+                      className="w-3.5 h-3.5 accent-[var(--accent)]"
+                    />
+                    <span>{isMl ? 'രാത്രി ഓർമ്മ' : 'Evening Nudge'}</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reminder.planRemindersEnabled !== false}
+                      onChange={(e) =>
+                        onChange({ ...reminder, planRemindersEnabled: e.target.checked })
                   }
                   className="w-3.5 h-3.5 accent-[var(--accent)]"
                 />
@@ -364,6 +366,8 @@ export function ReminderModal({
                 />
                 <span>{isMl ? 'ഇന്നത്തെ വചനം' : 'Daily Verse Alerts'}</span>
               </label>
+                </div>
+              )}
             </div>
           </div>
 
@@ -501,24 +505,14 @@ export function ReminderModal({
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => void handleTestJourney()}
-                  className="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                >
-                  <BellRing className="w-3.5 h-3.5" />
-                  Test Journey Alert Now
-                </button>
-                <button
-                  onClick={() => void handleTestDaily()}
-                  className="flex-1 min-w-[140px] py-2 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5"
-                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  Test Today&apos;s Word
-                </button>
-              </div>
+              <button
+                onClick={() => void handleTestDaily()}
+                className="w-full py-2 px-3 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <BellRing className="w-3.5 h-3.5" />
+                {isMl ? 'ടെസ്റ്റ് നോട്ടിഫിക്കേഷൻ അയയ്ക്കുക' : 'Send Test Notification'}
+              </button>
             </div>
           )}
 

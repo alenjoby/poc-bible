@@ -296,6 +296,15 @@ export function App() {
   const [dailyModalTab, setDailyModalTab] = useState<'daily' | 'promise'>('daily');
   const dailyModalAutoShownRef = useRef(false);
   const [showReminder, setShowReminder] = useState(false);
+  const [showPushPrompt, setShowPushPrompt] = useState(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return false;
+    try {
+      if (localStorage.getItem('poc_bible_push_prompt_dismissed_v2') === '1') return false;
+    } catch {
+      // Ignore
+    }
+    return Notification.permission === 'default';
+  });
   const [showAudio, setShowAudio] = useState(false);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [audioActiveVerse, setAudioActiveVerse] = useState<number | null>(null);
@@ -1079,6 +1088,53 @@ export function App() {
 
         <main className="flex-1 min-w-0 max-w-3xl mx-auto px-3 sm:px-6 md:px-8 pt-2.5 sm:pt-5">
           <InstallBanner />
+
+        {showPushPrompt && (
+          <div
+            className="mb-3 p-3 rounded-2xl border flex items-center justify-between gap-2.5"
+            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Bell className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold truncate">
+                  {isMl ? 'പ്രതിദിന വചനം ലഭിക്കാൻ' : 'Get Daily Word Alerts'}
+                </div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  {isMl ? 'രാവിലെ വചനവും ഓർമ്മപ്പെടുത്തലുകളും ലഭിക്കും' : 'Tap once to enable morning verses & reminders'}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={async () => {
+                  const res = await Notification.requestPermission();
+                  if (res === 'granted') {
+                    setReminder((r) => ({ ...r, enabled: true }));
+                    await registerPeriodicReminderSync();
+                    await subscribeServerWebPush({ theme: settings.theme, mode: settings.mode });
+                  }
+                  localStorage.setItem('poc_bible_push_prompt_dismissed_v2', '1');
+                  setShowPushPrompt(false);
+                }}
+                className="px-3 py-1.5 rounded-full text-white text-xs font-semibold"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                {isMl ? 'അനുവദിക്കുക' : 'Enable'}
+              </button>
+              <button
+                onClick={() => {
+                  localStorage.setItem('poc_bible_push_prompt_dismissed_v2', '1');
+                  setShowPushPrompt(false);
+                }}
+                className="w-7 h-7 flex items-center justify-center rounded-full opacity-60 hover:opacity-100"
+                aria-label="Dismiss notification prompt"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* One-Tap Resume Listening Card for Busy Working Parents */}
         {audioResume && resumeBookMeta && !showAudio && (
