@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   BookJourney,
   BookMeta,
@@ -23,6 +23,7 @@ import {
   getPlanNextStep,
   getThemeNotificationIcon,
   registerPeriodicReminderSync,
+  sendServerTestPush,
   subscribeServerWebPush,
   type NotificationPayload,
 } from '../utils/notificationEngine';
@@ -69,9 +70,18 @@ export function ReminderModal({
   onClose,
 }: ReminderModalProps) {
   const [statusMsg, setStatusMsg] = useState('');
+  const [pushConnected, setPushConnected] = useState(false);
   const isMl = mode === 'ml';
   const supported = typeof window !== 'undefined' && 'Notification' in window;
   const permission = supported ? Notification.permission : 'denied';
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    void navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => setPushConnected(Boolean(sub)))
+      .catch(() => {});
+  }, []);
 
   const isIos =
     typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -123,30 +133,47 @@ export function ReminderModal({
       });
       await registerPeriodicReminderSync();
       const pushOk = await subscribeServerWebPush({ theme, mode });
+      setPushConnected(pushOk);
       setStatusMsg(
         pushOk
           ? 'Web Push enabled! Daily alerts will arrive even when the app is closed.'
           : 'Notification Engine enabled! Your daily Plan & Book alerts are scheduled.'
       );
+      return true;
     } else {
       setStatusMsg('Please allow notifications in your browser or phone settings.');
+      return false;
     }
   };
 
   const handleTestJourney = async () => {
-    const ok = await onSendJourneyNow();
+    if (supported && Notification.permission === 'default') {
+      const granted = await enableNotifications();
+      if (!granted) return;
+    }
+    const serverOk = await sendServerTestPush({ theme, mode, payload: morningPreview });
+    const ok = serverOk || (await onSendJourneyNow());
     setStatusMsg(
       ok
-        ? 'Journey alert sent! Tap it anytime to open your next reading chapter.'
+        ? serverOk
+          ? 'Real Web Push sent! Check your notification bar.'
+          : 'Journey alert sent! Tap it anytime to open your next reading chapter.'
         : 'Please allow notifications first (on iPhone/iPad, open from your Home Screen icon).'
     );
   };
 
   const handleTestDaily = async () => {
-    const ok = await onSendDailyNow();
+    if (supported && Notification.permission === 'default') {
+      const granted = await enableNotifications();
+      if (!granted) return;
+    }
+    const serverOk = await sendServerTestPush({ theme, mode });
+    const ok = serverOk || (await onSendDailyNow());
     setStatusMsg(
       ok
-        ? 'Today’s Word alert sent! Check your notification bar.'
+        ? serverOk
+          ? 'Real Web Push sent! Check your notification bar.'
+          : 'Today’s Word alert sent! Check your notification bar.'
         : 'Please allow notifications first (on iPhone/iPad, open from your Home Screen icon).'
     );
   };
@@ -221,8 +248,21 @@ export function ReminderModal({
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-semibold text-sm">
-                  {isMl ? 'പ്രതിദിന അലേർട്ടുകൾ' : 'Daily Word & Journey Alerts'}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-sm">
+                    {isMl ? 'പ്രതിദിന അലേർട്ടുകൾ' : 'Daily Word & Journey Alerts'}
+                  </span>
+                  {permission === 'granted' && (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      {pushConnected ? 'Web Push Active' : 'Local Ready'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                   {isMl

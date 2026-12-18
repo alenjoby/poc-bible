@@ -81,6 +81,7 @@ import {
   getLocalDateKey,
   parseTimeMinutes,
   registerPeriodicReminderSync,
+  subscribeServerWebPush,
   syncNotificationEngineToSW,
 } from './utils/notificationEngine';
 
@@ -670,8 +671,11 @@ export function App() {
     });
     if (reminder.enabled) {
       void registerPeriodicReminderSync();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        void subscribeServerWebPush({ theme: settings.theme, mode: settings.mode });
+      }
     }
-  }, [reminder, morningNotificationPreview, eveningNotificationPreview]);
+  }, [reminder, morningNotificationPreview, eveningNotificationPreview, settings.theme, settings.mode]);
 
   // Foreground + App-Resume Notification Scheduler (Morning Plan/Book/Word + Evening Finish Nudge)
   useEffect(() => {
@@ -1130,6 +1134,17 @@ export function App() {
                 {isMl ? 'കുർബാന' : 'Mass'}
               </button>
               <button
+                onClick={() => {
+                  setDailyModalTab('promise');
+                  setShowDailyModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
+                style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                {isMl ? 'വചനം എടുക്കുക' : 'Draw Word'}
+              </button>
+              <button
                 onClick={() => setShowSituations(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 transition hover:opacity-85"
                 style={{ backgroundColor: isBlush ? '#FFFFFF' : isMatcha ? '#FCFDF9' : 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
@@ -1223,25 +1238,6 @@ export function App() {
                 color: 'var(--text-primary)',
               }}
             >
-              <button
-                onClick={() => {
-                  setShowToolsMenu(false);
-                  setDailyModalTab('promise');
-                  setShowDailyModal(true);
-                }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  {isMl ? 'പ്രാർത്ഥിച്ച് വചനം എടുക്കുക' : 'Pray & Draw Word'}
-                </span>
-              </button>
-
               <button
                 onClick={() => {
                   setShowToolsMenu(false);

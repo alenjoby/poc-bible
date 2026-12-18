@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import { get, put } from '@vercel/blob';
-import webpush from 'web-push';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 const BLOB_PATH = 'push/subscriptions.json';
 

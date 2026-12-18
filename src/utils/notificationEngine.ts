@@ -373,8 +373,12 @@ export async function deliverNotification(payload: NotificationPayload): Promise
           { action: 'listen', title: 'Listen' },
         ],
       };
-      await reg.showNotification(payload.title, options);
-      return true;
+      try {
+        await reg.showNotification(payload.title, options);
+        return true;
+      } catch {
+        // Fallback to window Notification if SW registration isn't ready
+      }
     }
 
     const iconUrl = payload.icon || getThemeNotificationIcon(payload.theme);
@@ -472,6 +476,35 @@ export async function subscribeServerWebPush(params: {
         subscription: sub.toJSON(),
         theme: params.theme,
         mode: params.mode,
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendServerTestPush(params: {
+  theme: ThemeId;
+  mode: ReadingMode;
+  payload?: NotificationPayload | null;
+}): Promise<boolean> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return false;
+    const resp = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'test',
+        subscription: sub.toJSON(),
+        theme: params.theme,
+        mode: params.mode,
+        payload: params.payload ?? undefined,
       }),
     });
     return resp.ok;
