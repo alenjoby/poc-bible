@@ -44,6 +44,7 @@ import {
   BlushSprigDividerSvg,
 } from './components/BlushJournalSvgs';
 import { BookPickerModal } from './components/BookPickerModal';
+import { DailyWordModal } from './components/DailyWordModal';
 import { InstallBanner } from './components/InstallBanner';
 import { MassReadingsModal } from './components/MassReadingsModal';
 import {
@@ -290,6 +291,9 @@ export function App() {
   const [showPlans, setShowPlans] = useState(false);
   const [showSituations, setShowSituations] = useState(false);
   const [showMassReadings, setShowMassReadings] = useState(false);
+  const [showDailyModal, setShowDailyModal] = useState(false);
+  const [dailyModalTab, setDailyModalTab] = useState<'daily' | 'promise'>('daily');
+  const dailyModalAutoShownRef = useRef(false);
   const [showReminder, setShowReminder] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
@@ -336,6 +340,7 @@ export function App() {
       showPrayers ||
       showPlans ||
       showMassReadings ||
+      showDailyModal ||
       showSituations ||
       showReminder ||
       noteModalVerse ||
@@ -470,6 +475,23 @@ export function App() {
       })
       .catch(() => {});
   }, [books, getBook]);
+
+  // Show Word of the Day + Good Deed once per day on first open
+  useEffect(() => {
+    if (!dailyVerse || dailyModalAutoShownRef.current) return;
+    if (initialParams.action || initialParams.listen) return;
+    dailyModalAutoShownRef.current = true;
+    try {
+      const today = getLocalDateKey();
+      if (localStorage.getItem('poc_bible_daily_modal_seen_date') !== today) {
+        localStorage.setItem('poc_bible_daily_modal_seen_date', today);
+        setDailyModalTab('daily');
+        setShowDailyModal(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [dailyVerse, initialParams.action, initialParams.listen]);
 
   const lastScrolledChapterRef = useRef<string>('');
 
@@ -1204,6 +1226,25 @@ export function App() {
               <button
                 onClick={() => {
                   setShowToolsMenu(false);
+                  setDailyModalTab('promise');
+                  setShowDailyModal(true);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                  {isMl ? 'പ്രാർത്ഥിച്ച് വചനം എടുക്കുക' : 'Pray & Draw Word'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowToolsMenu(false);
                   setShowReminder(true);
                 }}
                 className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium transition"
@@ -1305,7 +1346,13 @@ export function App() {
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
-                <div className="flex items-center gap-2 mb-1 pr-7">
+                <button
+                  onClick={() => {
+                    setDailyModalTab('daily');
+                    setShowDailyModal(true);
+                  }}
+                  className="flex items-center gap-2 mb-1 pr-7 text-left hover:opacity-80"
+                >
                   {isBlush ? (
                     <BlushPeaceDoveSvg className="w-6 h-5 shrink-0" />
                   ) : isMatcha ? (
@@ -1324,7 +1371,7 @@ export function App() {
                           : `Morning Word · ${activeDailyVerse.theme}`
                         : `Today’s Word · ${activeDailyVerse.theme}`}
                   </span>
-                </div>
+                </button>
                 <button
                   onClick={() => navigateTo(activeDailyVerse.bookId, activeDailyVerse.chapter, activeDailyVerse.verse)}
                   className="text-left w-full pr-4"
@@ -2522,6 +2569,19 @@ export function App() {
           onExportBackup={exportStudyData}
           onImportBackup={importStudyData}
           onClose={() => setShowStudy(false)}
+        />
+      )}
+
+      {showDailyModal && (
+        <DailyWordModal
+          mode={settings.mode}
+          theme={settings.theme}
+          books={books}
+          getBook={getBook}
+          dailyVerse={dailyVerse}
+          initialTab={dailyModalTab}
+          onOpenBible={(b, c, v) => navigateTo(b, c, v)}
+          onClose={() => setShowDailyModal(false)}
         />
       )}
 
